@@ -7,10 +7,10 @@
 const STORAGE_KEY = 'mom_cards_audio_prefs_v2';
 
 export const MUSIC_STYLES = [
-  { id: 'piano',  label: '🎹 轻柔钢琴' },
-  { id: 'lounge', label: '🎷 棋牌轻爵士' },
-  { id: 'flute',  label: '🎋 江南笛韵' },
-  { id: 'rain',   label: '🌧️ 舒缓雨声' }
+  { id: 'piano',  label: '轻柔钢琴' },
+  { id: 'lounge', label: '棋牌轻爵士' },
+  { id: 'flute',  label: '江南笛韵' },
+  { id: 'rain',   label: '舒缓雨声' }
 ];
 
 class AudioEngine {

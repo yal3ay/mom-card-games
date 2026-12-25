@@ -5,22 +5,22 @@
 const STATS_KEY = 'mom_cards_career_stats_v2';
 
 export const TITLES = [
-  { minScore: 0,    name: '🌸 开心新手妈妈' },
-  { minScore: 200,  name: '🌿 纸牌小能手' },
-  { minScore: 600,  name: '🏅 牌桌巧手达人' },
-  { minScore: 1200, name: '🏆 金牌升级大师' },
-  { minScore: 2500, name: '👑 至尊牌王妈妈' }
+  { minScore: 0,    name: '开心新手妈妈' },
+  { minScore: 200,  name: '纸牌小能手' },
+  { minScore: 600,  name: '牌桌巧手达人' },
+  { minScore: 1200, name: '金牌升级大师' },
+  { minScore: 2500, name: '至尊牌王妈妈' }
 ];
 
 export const MEDALS = [
-  { id: 'first_win',   icon: '🌟', name: '初露锋芒',   desc: '赢下第 1 局牌',         check: (d) => d.totalWins >= 1 },
-  { id: 'streak_2',    icon: '🔥', name: '好运连连',   desc: '达成 2 连胜',           check: (d) => d.bestStreak >= 2 },
-  { id: 'streak_3',    icon: '👑', name: '三连霸主',   desc: '达成 3 连胜',           check: (d) => d.bestStreak >= 3 },
-  { id: 'flowers_10',  icon: '🌺', name: '小红花满园', desc: '累计获得 10 朵小红花',  check: (d) => d.flowers >= 10 },
-  { id: 'spider_win',  icon: '🕷️', name: '蜘蛛巧手',   desc: '赢下 1 局蜘蛛纸牌',     check: (d) => d.spiderWins >= 1 },
-  { id: 'level_5',     icon: '🚜', name: '升级达人',   desc: '拖拉机升到打 5 或以上', check: (d) => d.maxTractorLevel >= 5 },
-  { id: 'score_1000',  icon: '🏆', name: '千分牌神',   desc: '总积分突破 1000 分',    check: (d) => d.totalPoints >= 1000 },
-  { id: 'champion_a',  icon: '💎', name: '大满贯冠军', desc: '拖拉机打过 A 夺冠',     check: (d) => d.tractorChampionships >= 1 }
+  { id: 'first_win',   iconKey: 'star',    name: '初露锋芒',   desc: '赢下第 1 局牌',         check: (d) => d.totalWins >= 1 },
+  { id: 'streak_2',    iconKey: 'flame',   name: '好运连连',   desc: '达成 2 连胜',           check: (d) => d.bestStreak >= 2 },
+  { id: 'streak_3',    iconKey: 'crown',   name: '三连霸主',   desc: '达成 3 连胜',           check: (d) => d.bestStreak >= 3 },
+  { id: 'flowers_10',  iconKey: 'flower',  name: '红花满园',   desc: '累计获得 10 朵小红花',  check: (d) => d.flowers >= 10 },
+  { id: 'play_5',      iconKey: 'cards',   name: '牌桌常客',   desc: '累计赢下 5 局',         check: (d) => d.totalWins >= 5 },
+  { id: 'level_5',     iconKey: 'shield',  name: '升级达人',   desc: '拖拉机升到打 5 或以上', check: (d) => d.maxTractorLevel >= 5 },
+  { id: 'score_1000',  iconKey: 'trophy',  name: '千分牌神',   desc: '总积分突破 1000 分',    check: (d) => d.totalPoints >= 1000 },
+  { id: 'champion_a',  iconKey: 'diamond', name: '大满贯王',   desc: '拖拉机打过 A 夺冠',     check: (d) => d.tractorChampionships >= 1 }
 ];
 
 function todayStr() {
@@ -56,7 +56,12 @@ class CareerStats {
 
   load() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STATS_KEY) || localStorage.getItem('mom_cards_career_stats_v1') || 'null');
+      let raw = localStorage.getItem(STATS_KEY) || localStorage.getItem('mom_cards_career_stats_v1');
+      if (!raw && typeof window !== 'undefined' && window.AndroidStore?.get) {
+        raw = window.AndroidStore.get(STATS_KEY);
+        if (raw) localStorage.setItem(STATS_KEY, raw);
+      }
+      const saved = JSON.parse(raw || 'null');
       if (saved) {
         this.data = {
           ...this.data,
@@ -69,7 +74,11 @@ class CareerStats {
 
   save() {
     try {
-      localStorage.setItem(STATS_KEY, JSON.stringify(this.data));
+      const json = JSON.stringify(this.data);
+      localStorage.setItem(STATS_KEY, json);
+      if (typeof window !== 'undefined' && window.AndroidStore?.set) {
+        window.AndroidStore.set(STATS_KEY, json);
+      }
     } catch (_) {}
   }
 
@@ -142,7 +151,7 @@ class CareerStats {
       },
       {
         key: 'active',
-        title: '今日累计抓满 80 分或收齐 2 副蜘蛛牌',
+        title: '今日累计抓满 80 分',
         current: Math.min(80, this.data.dailyProgress),
         target: 80,
         pts: 60,

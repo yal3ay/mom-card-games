@@ -1,6 +1,7 @@
 package com.momcards.tractor;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,6 +48,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         webView.addJavascriptInterface(this, "AndroidVoice");
+        webView.addJavascriptInterface(this, "AndroidStore");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new LocalAssetWebViewClient(getAssets()));
 
@@ -70,6 +72,20 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (tts != null && ttsReady && text != null && !text.isEmpty()) {
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mom_tts");
         }
+    }
+
+    @JavascriptInterface
+    public void set(String key, String value) {
+        if (key == null) return;
+        SharedPreferences prefs = getSharedPreferences("mom_tractor_persist", MODE_PRIVATE);
+        prefs.edit().putString(key, value == null ? "" : value).apply();
+    }
+
+    @JavascriptInterface
+    public String get(String key) {
+        if (key == null) return "";
+        SharedPreferences prefs = getSharedPreferences("mom_tractor_persist", MODE_PRIVATE);
+        return prefs.getString(key, "");
     }
 
     private void applyImmersiveFullscreen() {

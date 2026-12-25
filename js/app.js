@@ -2,9 +2,10 @@
  * 《妈妈的拖拉机》主控（极简大字、一进就玩、荣誉激励、多风格音乐）
  */
 
-import { audio } from './audio.js?v=9';
-import { TractorGame } from './tractor.js?v=10';
-import { careerStats, MEDALS } from './stats.js?v=8';
+import { audio } from './audio.js?v=12';
+import { TractorGame } from './tractor.js?v=12';
+import { careerStats, MEDALS } from './stats.js?v=12';
+import { ICONS } from './icons.js?v=12';
 
 const GREETING_KEY = 'mom_cards_greeting_v1';
 const DEFAULT_GREETING = '祝亲爱的妈妈天天开心，笑口常开，越玩越年轻！';
@@ -66,7 +67,7 @@ class AppController {
       setTimeout(() => {
         if (!this.screens.home.classList.contains('active')) return;
         this.showModal({
-          title: '🌸 妈妈每日开心签到！',
+          title: '妈妈每日开心签到',
           dismissible: false,
           html: `
             <p style="font-size:20px;text-align:center;margin:6px 0;">
@@ -74,13 +75,13 @@ class AppController {
               点下面大按钮领取今日专属好礼：
             </p>
             <div class="reward-box win">
-              🎁 <strong>+${50 + Math.min(50, careerStats.data.checkInDays * 10)} 荣誉积分</strong> · 🌺 <strong>+2 朵小红花</strong><br/>
-              已累计开心打卡 <strong>${careerStats.data.checkInDays + 1}</strong> 天！
+              <strong>+${50 + Math.min(50, careerStats.data.checkInDays * 10)} 荣誉积分</strong> · ${ICONS.flower} <strong>+2 朵小红花</strong><br/>
+              已累计开心打卡 <strong>${careerStats.data.checkInDays + 1}</strong> 天
             </div>
           `,
           buttons: [
             {
-              label: '🎉 开心领取奖励！',
+              label: '开心领取奖励',
               primary: true,
               onClick: () => {
                 const res = careerStats.doDailyCheckIn();
@@ -92,7 +93,7 @@ class AppController {
                   this.launchConfetti();
                 } catch (_) {}
                 if (res) {
-                  this.showToast(`🎉 签到成功！获得 +${res.bonusPts} 积分和 ${res.bonusFlowers} 朵小红花！`);
+                  this.showToast(`签到成功！获得 +${res.bonusPts} 积分和 ${res.bonusFlowers} 朵小红花`);
                 }
               }
             }
@@ -105,13 +106,13 @@ class AppController {
   announceRewardExtras(res) {
     if (!res) return;
     if (res.questRewards?.length) {
-      this.showToast(`🎯 完成今日任务：${res.questRewards[0]}`);
+      this.showToast(`完成今日任务：${res.questRewards[0]}`);
       try { audio.playChime(); } catch (_) {}
     }
     if (res.newMedals?.length) {
       const m = res.newMedals[0];
       setTimeout(() => {
-        this.showToast(`🏅 恭喜解锁新勋章：${m.icon} ${m.name}（+2朵小红花）！`);
+        this.showToast(`恭喜解锁新勋章：${m.name}（+2朵小红花）`);
         try { audio.speak(`恭喜妈妈解锁新勋章，${m.name}！`); } catch (_) {}
       }, 1500);
     }
@@ -127,41 +128,42 @@ class AppController {
       .map(
         (q) => `
         <div class="quest-row ${q.done ? 'done' : ''}">
-          <div class="quest-title">${q.done ? '✅' : '🎯'} ${q.title}</div>
-          <div class="quest-reward">${q.done ? '已领取' : `+${q.pts}分 · 🌺×${q.flowers} (${q.current}/${q.target})`}</div>
+          <div class="quest-title">${q.done ? ICONS.check : ICONS.target} <span>${q.title}</span></div>
+          <div class="quest-reward">${q.done ? '已领取' : `+${q.pts}分 · 红花×${q.flowers} (${q.current}/${q.target})`}</div>
         </div>`
       )
       .join('');
 
     const medalsHtml = MEDALS.map((m) => {
       const unlocked = careerStats.data.unlockedMedals.includes(m.id);
+      const svg = ICONS[m.iconKey] || ICONS.medal;
       return `
         <div class="medal-card ${unlocked ? 'unlocked' : 'locked'}">
-          <div class="medal-icon">${m.icon}</div>
+          <div class="medal-emblem">${svg}</div>
           <div class="medal-name">${m.name}</div>
-          <div class="medal-desc">${unlocked ? '已点亮 ✨' : m.desc}</div>
+          <div class="medal-desc">${unlocked ? '已点亮' : m.desc}</div>
         </div>`;
     }).join('');
 
     this.showModal({
-      title: '🏅 妈妈的荣誉奖章与今日任务',
+      title: '妈妈的荣誉奖章与今日任务',
       html: `
         <div class="reward-box win" style="margin-top:0;">
-          <div style="font-size:21px;font-weight:900;">${careerStats.getTitle()}</div>
-          <div>总积分 <strong>${careerStats.data.totalPoints}</strong> · 🌺 小红花 <strong>${careerStats.data.flowers}</strong> 朵 · 最高连胜 <strong>${careerStats.data.bestStreak}</strong> 局</div>
+          <div style="font-size:21px;font-weight:900;color:#fff2b3;">${ICONS.crown} ${careerStats.getTitle()}</div>
+          <div style="margin-top:4px;">总积分 <strong>${careerStats.data.totalPoints}</strong> · 小红花 <strong>${careerStats.data.flowers}</strong> 朵 · 最高连胜 <strong>${careerStats.data.bestStreak}</strong> 局</div>
           ${
             next.nextName
               ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-                 <div style="font-size:14px;margin-top:4px;">再攒 <strong>${next.need}</strong> 分即可晋升「${next.nextName}」！</div>`
-              : `<div style="font-size:15px;margin-top:4px;">👑 已达到最高荣誉称号，妈妈太牛啦！</div>`
+                 <div style="font-size:14px;margin-top:4px;">再攒 <strong>${next.need}</strong> 分即可晋升「${next.nextName}」</div>`
+              : `<div style="font-size:15px;margin-top:4px;">已达到最高荣誉称号，妈妈太棒了！</div>`
           }
         </div>
-        <h4 style="margin:12px 0 6px;color:#f6d36b;">📋 今日小目标（完成自动发奖）</h4>
+        <h4 class="modal-sec-title">${ICONS.target} 今日小目标（完成自动发奖）</h4>
         <div class="quest-list">${questsHtml}</div>
-        <h4 style="margin:12px 0 6px;color:#f6d36b;">🎖️ 荣誉勋章墙（${careerStats.data.unlockedMedals.length}/${MEDALS.length}）</h4>
+        <h4 class="modal-sec-title">${ICONS.medal} 荣誉勋章墙（${careerStats.data.unlockedMedals.length}/${MEDALS.length}）</h4>
         <div class="medal-grid">${medalsHtml}</div>
       `,
-      buttons: [{ label: '继续赢大奖 ▶', primary: true }]
+      buttons: [{ label: '继续赢大奖 ▸', primary: true }]
     });
   }
 
@@ -178,7 +180,7 @@ class AppController {
         <input type="text" class="greeting-input" id="greeting-input-field" maxlength="40" value="${current.replace(/"/g, '&quot;')}" />
       `;
       this.showModal({
-        title: '🌸 修改祝福语',
+        title: '修改给妈妈的祝福语',
         node: wrap,
         buttons: [
           { label: '取消', primary: false },
@@ -214,7 +216,11 @@ class AppController {
         if (span) span.textContent = on ? '开' : '关';
       });
       const styleBtn = document.getElementById('home-cycle-music-style');
-      if (styleBtn) styleBtn.textContent = `${audio.getStyleLabel()}（点换曲风）`;
+      if (styleBtn) {
+        const txt = styleBtn.querySelector('.style-txt');
+        if (txt) txt.textContent = `${audio.getStyleLabel()} · 换曲`;
+        else styleBtn.textContent = `${audio.getStyleLabel()} · 换曲`;
+      }
     };
 
     map.forEach(({ id, key }) => {
@@ -241,12 +247,10 @@ class AppController {
       wrap.style.flexDirection = 'column';
       wrap.style.gap = '10px';
 
-      const makeBtn = (getLabel, onClick) => {
+      const makeBtn = (iconSvg, getLabel, onClick) => {
         const btn = document.createElement('button');
-        btn.className = 'pill-toggle';
-        btn.style.width = '100%';
-        btn.style.fontSize = '17px';
-        const refresh = () => { btn.textContent = getLabel(); };
+        btn.className = 'pill-toggle settings-row-btn';
+        const refresh = () => { btn.innerHTML = `${iconSvg}<span>${getLabel()}</span>`; };
         refresh();
         btn.addEventListener('click', () => {
           onClick();
@@ -257,33 +261,37 @@ class AppController {
       };
 
       makeBtn(
-        () => `🎶 切换音乐风格：${audio.getStyleLabel()}（点换下一首）`,
+        ICONS.music,
+        () => `音乐风格：${audio.getStyleLabel()}（点击切换）`,
         () => {
           const next = audio.cycleMusicStyle();
-          this.showToast(`已切换：${next.label}`);
+          this.showToast(`已切换音乐：${next.label}`);
         }
       );
       makeBtn(
-        () => `🎵 背景音乐开关：${audio.prefs.music ? '已开启 ✅' : '已关闭 🔇'}`,
+        ICONS.music,
+        () => `背景音乐：${audio.prefs.music ? '已开启' : '已关闭'}`,
         () => audio.toggle('music')
       );
       makeBtn(
-        () => `🗣️ 温柔中文语音：${audio.prefs.voice ? '已开启 ✅' : '已关闭 🔇'}`,
+        ICONS.voice,
+        () => `中文语音播报：${audio.prefs.voice ? '已开启' : '已关闭'}`,
         () => audio.toggle('voice')
       );
       makeBtn(
-        () => `🔔 出牌音效：${audio.prefs.sfx ? '已开启 ✅' : '已关闭 🔇'}`,
+        ICONS.sfx,
+        () => `出牌音效：${audio.prefs.sfx ? '已开启' : '已关闭'}`,
         () => audio.toggle('sfx')
       );
 
       this.showModal({
-        title: '⚙️ 音乐与牌局菜单',
+        title: '音乐与牌局设置',
         node: wrap,
         buttons: [
-          { label: '🏅 奖章任务', primary: false, onClick: () => this.showRewardsModal() },
-          { label: '👁️ 上轮', primary: false, onClick: () => this.tractor.showLastTrickModal() },
-          { label: '📦 底牌', primary: false, onClick: () => this.tractor.showBottomModal() },
-          { label: '🔄 新局', primary: false, onClick: () => document.getElementById('tractor-btn-new').click() },
+          { label: '奖章任务', primary: false, onClick: () => this.showRewardsModal() },
+          { label: '看上轮', primary: false, onClick: () => this.tractor.showLastTrickModal() },
+          { label: '看底牌', primary: false, onClick: () => this.tractor.showBottomModal() },
+          { label: '重新开局', primary: false, onClick: () => document.getElementById('tractor-btn-new').click() },
           { label: '完成', primary: true }
         ]
       });

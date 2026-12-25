@@ -11,14 +11,14 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <div id="app">
     <!-- ================= 精品国风大厅首页 ================= -->
     <section id="screen-home" class="screen active">
       <div class="home-shell">
-        <div class="home-top-ornament">✦ 专属珍藏版 · 无广告 · 护眼大字 ✦</div>
+        <div class="home-top-ornament">专属珍藏版 · 无广告 · 护眼大字</div>
 
         <div class="home-emblem">
           <div class="emblem-glow"></div>
@@ -32,20 +32,30 @@
         </div>
 
         <div class="greeting-plaque" id="greeting-card">
-          <span class="plaque-flower">✿</span>
+          <span class="plaque-flower" aria-hidden="true">
+            <svg class="ui-ico ico-blossom" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="3.4"/><circle cx="16.8" cy="10.5" r="3.4"/><circle cx="15" cy="16.2" r="3.4"/><circle cx="9" cy="16.2" r="3.4"/><circle cx="7.2" cy="10.5" r="3.4"/><circle cx="12" cy="12" r="2.6" fill="#ffe680"/></svg>
+          </span>
           <p id="mom-greeting-text">祝亲爱的妈妈天天开心，笑口常开，越玩越年轻！</p>
-          <button class="btn-edit-note" id="btn-edit-greeting" title="修改祝福语" aria-label="修改祝福语">✎</button>
+          <button class="btn-edit-note" id="btn-edit-greeting" title="修改祝福语" aria-label="修改祝福语">
+            <svg class="ui-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
         </div>
 
         <!-- 荣誉档案卡 -->
         <button class="honor-card" id="home-career-strip" title="查看勋章与今日任务">
           <div class="honor-top">
-            <span class="honor-rank-badge" id="career-title">🌸 开心新手妈妈</span>
-            <span class="honor-link">🏅 奖章与任务 ▸</span>
+            <span class="honor-rank-badge">
+              <svg class="ui-ico sm" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18zm1 2h16v2H4v-2z"/></svg>
+              <span id="career-title">开心新手妈妈</span>
+            </span>
+            <span class="honor-link">
+              <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="14" r="6"/><path d="M8.5 8.8L6 3h4l2 4 2-4h4l-2.5 5.8"/></svg>
+              奖章与任务 ▸
+            </span>
           </div>
           <div class="honor-metrics">
             <div class="metric-box"><strong id="career-points">0</strong><span>总积分</span></div>
-            <div class="metric-box"><strong id="career-flowers">0</strong><span>🌺 小红花</span></div>
+            <div class="metric-box"><strong id="career-flowers">0</strong><span>小红花</span></div>
             <div class="metric-box"><strong id="career-wins">0</strong><span>胜局</span></div>
             <div class="metric-box"><strong id="career-streak">0</strong><span>连胜</span></div>
           </div>
@@ -56,13 +66,25 @@
         <div class="home-cta-group">
           <button class="btn-game-start" id="btn-enter-tractor">
             <span class="start-shine"></span>
-            <span class="start-text">▶ 开 始 打 牌</span>
+            <span class="start-text">
+              <svg class="ui-ico play-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              开 始 打 牌
+            </span>
           </button>
 
           <div class="home-mini-tools">
-            <button class="tool-chip" id="home-cycle-music-style">🎹 轻柔钢琴 · 换曲</button>
-            <button class="tool-chip" id="home-toggle-music" data-active="true">🎵 音乐：<span class="state-txt">开</span></button>
-            <button class="tool-chip" id="home-toggle-voice" data-active="true">🗣️ 语音：<span class="state-txt">开</span></button>
+            <button class="tool-chip" id="home-cycle-music-style">
+              <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              <span class="style-txt">轻柔钢琴 · 换曲</span>
+            </button>
+            <button class="tool-chip" id="home-toggle-music" data-active="true">
+              <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              音乐：<span class="state-txt">开</span>
+            </button>
+            <button class="tool-chip" id="home-toggle-voice" data-active="true">
+              <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+              语音：<span class="state-txt">开</span>
+            </button>
           </div>
         </div>
       </div>
@@ -72,7 +94,9 @@
     <section id="screen-tractor" class="screen">
       <!-- 雕花红木鎏金顶栏 -->
       <header class="hud-bar">
-        <button class="hud-btn hud-home" id="tractor-btn-home" aria-label="返回大厅">🏠</button>
+        <button class="hud-btn hud-home" id="tractor-btn-home" aria-label="返回大厅" title="返回大厅">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg>
+        </button>
 
         <div class="hud-status-group">
           <div class="hud-pill hud-level">打 <strong id="tractor-level">2</strong></div>
@@ -84,8 +108,12 @@
         </div>
 
         <div class="hud-right-btns">
-          <button class="hud-btn hud-undo" id="tractor-btn-undo" title="悔牌">↩️</button>
-          <button class="hud-btn hud-menu" id="tractor-btn-audio" title="菜单与音乐">⚙️</button>
+          <button class="hud-btn hud-undo" id="tractor-btn-undo" aria-label="悔牌" title="悔牌">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          </button>
+          <button class="hud-btn hud-menu" id="tractor-btn-audio" aria-label="音乐与设置" title="音乐与设置">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
         </div>
       </header>
 
@@ -93,7 +121,10 @@
       <div class="dealer-subbar">
         <span id="tractor-dealer-pill">庄家：待定</span>
         <div class="subbar-quick">
-          <button class="sub-mini-btn sub-fs-btn" id="tractor-btn-fullscreen">⛶ 全屏</button>
+          <button class="sub-mini-btn sub-fs-btn" id="tractor-btn-fullscreen">
+            <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            全屏
+          </button>
           <button class="sub-mini-btn" id="tractor-btn-last">上轮</button>
           <button class="sub-mini-btn" id="tractor-btn-bottom">底牌</button>
           <button class="sub-mini-btn" id="tractor-btn-new">重开</button>
@@ -160,7 +191,7 @@
           <div class="trick-slot trick-slot-south" id="trick-slot-0"></div>
         </div>
 
-        <!-- 牌型大字特效浮层（拖拉机！/ 主牌杀！/ +20分！） -->
+        <!-- 牌型大字特效浮层 -->
         <div class="fx-callout hidden" id="tractor-fx-callout"></div>
 
         <!-- 亮主悬浮面板 -->
@@ -173,12 +204,15 @@
         <!-- 南家（妈妈）立体操作区 + 竖屏超大双排手牌 -->
         <div class="tractor-south-area">
           <div class="tractor-controls" id="tractor-controls">
-            <button class="btn-play-secondary" id="tractor-btn-hint">💡 提示</button>
+            <button class="btn-play-secondary" id="tractor-btn-hint">
+              <svg class="ui-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
+              提示
+            </button>
             <button class="btn-play-secondary" id="tractor-btn-clear">重选</button>
             <button class="btn-play-primary" id="tractor-btn-play" disabled>出 牌</button>
-            <button class="btn-play-secondary hidden" id="tractor-btn-auto-bury">✨ 帮选底</button>
+            <button class="btn-play-secondary hidden" id="tractor-btn-auto-bury">帮选底</button>
             <button class="btn-play-primary hidden" id="tractor-btn-confirm-bury" disabled>扣底 (0/8)</button>
-            <button class="btn-play-primary hidden" id="tractor-btn-next-round">🎉 开始下一局 ▶</button>
+            <button class="btn-play-primary hidden" id="tractor-btn-next-round">开始下一局 ▸</button>
           </div>
           <div class="mom-hand-container" id="tractor-mom-hand" aria-label="妈妈的手牌"></div>
         </div>
@@ -204,6 +238,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/app.js?v=11"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>
