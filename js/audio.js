@@ -50,6 +50,13 @@ class AudioEngine {
   }
 
   ensureContext() {
+    // 让 iPhone Safari 即使侧边拨了静音，也像音乐/游戏 App 一样走媒体通道发声
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
+
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) this.ctx = new AudioCtx();
@@ -61,9 +68,28 @@ class AudioEngine {
   }
 
   unlockAndStartMusic() {
-    this.ensureContext();
-    if (this.prefs.music && !this.musicTimer && !this.rainNode) {
-      this.startMusic();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const afterUnlock = () => {
+      if (this.prefs.music && !this.musicTimer && !this.rainNode) {
+        this.startMusic();
+      }
+    };
+
+    try {
+      // iOS Safari 必须播一段 1 采样静默缓冲来彻底唤醒 AudioContext
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (_) {}
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(afterUnlock).catch(() => {});
+    } else {
+      afterUnlock();
     }
   }
 
@@ -153,15 +179,19 @@ class AudioEngine {
 
     // 每小节第一拍轻加柔和低音根音
     if (pos === 0) {
-      this.playFeltPianoNote(chord[0] / 2, 0.042, 2.8);
+      this.playFeltPianoNote(chord[0] / 2, 0.11, 2.8);
     }
-    this.playFeltPianoNote(freq, pos === 4 ? 0.045 : 0.032, 2.1);
+    this.playFeltPianoNote(freq, pos === 4 ? 0.12 : 0.088, 2.1);
     return pos === 7 ? 900 : 620;
   }
 
-  playFeltPianoNote(freq, vol = 0.036, dur = 2.0) {
+  playFeltPianoNote(freq, vol = 0.09, dur = 2.0) {
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+      return;
+    }
     const now = ctx.currentTime;
 
     const osc1 = ctx.createOscillator();
@@ -211,18 +241,16 @@ class AudioEngine {
     this.stepIdx++;
 
     if (beat === 0 || beat === 2) {
-      // 轻柔行走贝斯
-      this.playFeltPianoNote(beat === 0 ? bar.bass : bar.bass * 1.25, 0.04, 0.85);
+      this.playFeltPianoNote(beat === 0 ? bar.bass : bar.bass * 1.25, 0.10, 0.85);
     }
     if (beat === 0) {
-      // 柔和电钢琴和弦垫底
       bar.chord.forEach((f, i) => {
-        setTimeout(() => this.playFeltPianoNote(f, 0.017, 1.5), i * 28);
+        setTimeout(() => this.playFeltPianoNote(f, 0.048, 1.5), i * 28);
       });
     }
     const melFreq = bar.mel[beat];
     if (melFreq > 0) {
-      this.playFeltPianoNote(melFreq, 0.028, 0.95);
+      this.playFeltPianoNote(melFreq, 0.08, 0.95);
     }
     return beat % 2 === 0 ? 520 : 440; // 轻微摇摆律动
   }
@@ -268,8 +296,8 @@ class AudioEngine {
     filter.frequency.setValueAtTime(1600, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.028, now + 0.18);
-    gain.gain.setValueAtTime(0.024, now + Math.max(0.22, durSec - 0.2));
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.18);
+    gain.gain.setValueAtTime(0.065, now + Math.max(0.22, durSec - 0.2));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec + 0.15);
 
     osc.connect(filter);
@@ -309,7 +337,7 @@ class AudioEngine {
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 1.0);
+    gain.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 1.0);
 
     src.connect(filter);
     filter.connect(gain);

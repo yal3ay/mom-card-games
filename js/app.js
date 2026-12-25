@@ -2,11 +2,11 @@
  * 《妈妈的拖拉机》主控（极简大字、一进就玩、荣誉激励、多风格音乐）
  */
 
-import { audio } from './audio.js?v=17';
-import { TractorGame } from './tractor.js?v=16';
+import { audio } from './audio.js?v=19';
+import { TractorGame } from './tractor.js?v=19';
 import { careerStats, MEDALS } from './stats.js?v=15';
 import { ICONS } from './icons.js?v=12';
-import { fx } from './fx.js?v=16';
+import { fx } from './fx.js?v=19';
 
 const GREETING_KEY = 'mom_cards_greeting_v1';
 const DEFAULT_GREETING = '祝亲爱的妈妈天天开心，笑口常开，越玩越年轻！';
@@ -30,12 +30,18 @@ class AppController {
     this.initModals();
     this.registerPWA();
 
-    const unlockOnce = () => {
+    const unlockAudio = () => {
       this.enterFullscreenSilent();
       audio.unlockAndStartMusic();
-      window.removeEventListener('pointerdown', unlockOnce);
+      if (audio.ctx && audio.ctx.state === 'running') {
+        window.removeEventListener('touchend', unlockAudio);
+        window.removeEventListener('click', unlockAudio);
+        window.removeEventListener('pointerdown', unlockAudio);
+      }
     };
-    window.addEventListener('pointerdown', unlockOnce);
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchend', unlockAudio);
+    window.addEventListener('click', unlockAudio);
 
     window.addEventListener('resize', () => this.refreshActiveGame());
     window.addEventListener('orientationchange', () => setTimeout(() => this.refreshActiveGame(), 120));

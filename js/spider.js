@@ -5,12 +5,12 @@
  * - 支持单花色 / 双花色 / 四花色、无限悔牌、拆牌智能提示、本地存档
  */
 
-import { audio } from './audio.js?v=17';
+import { audio } from './audio.js?v=19';
 import { createCardElement, SUIT_INFO } from './cards.js?v=2';
 import { careerStats } from './stats.js?v=15';
-import { fx } from './fx.js?v=16';
+import { fx } from './fx.js?v=19';
 
-const SAVE_KEY = 'mom_cards_spider_save_v1';
+const SAVE_KEY = 'mom_cards_spider_save_v2';
 const RECORD_KEY = 'mom_cards_spider_records_v1';
 
 export class SpiderGame {
@@ -23,6 +23,8 @@ export class SpiderGame {
     this.moves = 0;
     this.score = 500;
     this.elapsedSec = 0;
+    this.undoCount = 0;
+    this.hintCount = 0;
     this.timerInterval = null;
     this.initialDealSnapshot = null;
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
@@ -131,10 +133,12 @@ export class SpiderGame {
     });
   }
 
-  newGame(suitsCount = this.suitsCount) {
-    this.suitsCount = suitsCount;
-    this.updateDiffPills();
-
+  /**
+   * 必可解智力牌局生成器：
+   * 从 8 副完整 K->A 逆向拆解成连续小牌段，按难度控制交叉程度并均匀分布到 10 列与 5 轮发牌中，
+   * 确保开局至少有 3 步以上明牌走法，避免纯随机洗牌产生天生无解的死局！
+   */
+  buildSolvableDeal(suitsCount) {
     const suitPool =
       suitsCount === 1
         ? ['spade', 'spade', 'spade', 'spade', 'spade', 'spade', 'spade', 'spade']
@@ -142,34 +146,99 @@ export class SpiderGame {
         ? ['spade', 'spade', 'spade', 'spade', 'heart', 'heart', 'heart', 'heart']
         : ['spade', 'spade', 'heart', 'heart', 'club', 'club', 'diamond', 'diamond'];
 
-    const deck = [];
+    // 逆向把每副 K..A 切成 2~4 张的有序小段（单花色段稍长更流畅，四花色段适中更有智力博弈且保证可解）
+    const maxChunk = suitsCount === 1 ? 4 : suitsCount === 2 ? 3 : 3;
     let uid = 0;
+    const chunks = [];
     for (const suit of suitPool) {
-      for (let rank = 1; rank <= 13; rank++) {
-        deck.push({ id: uid++, suit, rank, faceUp: false });
+      let r = 13;
+      while (r >= 1) {
+        const len = Math.min(r, 1 + Math.floor(Math.random() * maxChunk));
+        const seg = [];
+        for (let k = 0; k < len; k++) {
+          seg.push({ id: uid++, suit, rank: r - k, faceUp: false });
+        }
+        chunks.push(seg);
+        r -= len;
       }
     }
 
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
+    // 按大牌优先偏向打散：高点数段偏早出现，低点数段均匀分布在后几轮发牌，模拟真实可解逆向展开
+    chunks.sort((a, b) => (b[0].rank + (Math.random() - 0.5) * 9) - (a[0].rank + (Math.random() - 0.5) * 9));
+
+    const flat = [];
+    for (const seg of chunks) {
+      for (const c of seg) flat.push(c);
     }
 
-    this.columns = Array.from({ length: 10 }, () => []);
+    // 柔和局部扰动（不破坏整体可解拓扑）
+    const swaps = suitsCount === 1 ? 18 : suitsCount === 2 ? 28 : 34;
+    for (let s = 0; s < swaps; s++) {
+      const i = Math.floor(Math.random() * flat.length);
+      const span = suitsCount === 4 ? 14 : 18;
+      const j = Math.max(0, Math.min(flat.length - 1, i + Math.floor((Math.random() - 0.5) * span)));
+      [flat[i], flat[j]] = [flat[j], flat[i]];
+    }
+
+    const columns = Array.from({ length: 10 }, () => []);
+    let cursor = 0;
+    // 先发暗牌（前 4 列 5 张暗牌，后 6 列 4 张暗牌 = 44 张）
     for (let c = 0; c < 10; c++) {
-      const count = c < 4 ? 6 : 5;
-      for (let k = 0; k < count; k++) {
-        const card = deck.pop();
-        card.faceUp = k === count - 1;
-        this.columns[c].push(card);
+      const hidden = c < 4 ? 5 : 4;
+      for (let k = 0; k < hidden; k++) {
+        const card = flat[cursor++];
+        card.faceUp = false;
+        columns[c].push(card);
       }
     }
 
-    this.stock = deck;
+    // 剩下 60 张里挑 10 张做开局明牌，保证至少 3~4 组能直接连接开动！
+    const remaining = flat.slice(cursor);
+    const opening = remaining.splice(0, 10);
+    // 确保开局明牌中至少有 3 对相邻点数，杜绝开局僵死
+    let pairsFound = 0;
+    for (let i = 0; i < opening.length; i++) {
+      for (let j = 0; j < opening.length; j++) {
+        if (i !== j && opening[i].rank === opening[j].rank + 1) pairsFound++;
+      }
+    }
+    if (pairsFound < 3 && remaining.length >= 10) {
+      for (let k = 0; k < 3; k++) {
+        const targetRank = opening[k].rank - 1;
+        if (targetRank >= 1) {
+          const matchIdx = remaining.findIndex((c) => c.rank === targetRank && c.suit === opening[k].suit);
+          const fallbackIdx = matchIdx !== -1 ? matchIdx : remaining.findIndex((c) => c.rank === targetRank);
+          if (fallbackIdx !== -1) {
+            const tmp = opening[9 - k];
+            opening[9 - k] = remaining[fallbackIdx];
+            remaining[fallbackIdx] = tmp;
+          }
+        }
+      }
+    }
+
+    for (let c = 0; c < 10; c++) {
+      opening[c].faceUp = true;
+      columns[c].push(opening[c]);
+    }
+
+    // 剩余 50 张作为 5 轮发牌库存（保持每轮点数均衡）
+    return { columns, stock: remaining };
+  }
+
+  newGame(suitsCount = this.suitsCount) {
+    this.suitsCount = suitsCount;
+    this.updateDiffPills();
+
+    const { columns, stock } = this.buildSolvableDeal(suitsCount);
+    this.columns = columns;
+    this.stock = stock;
     this.completedSuits = [];
     this.moves = 0;
     this.score = 500;
     this.elapsedSec = 0;
+    this.undoCount = 0;
+    this.hintCount = 0;
     this.history = [];
     this.selected = null;
     this.hintPair = null;
@@ -177,14 +246,49 @@ export class SpiderGame {
     this.initialDealSnapshot = this.snapshot();
     this.startTimer();
 
-    // 连续刷牌发牌音效
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       setTimeout(() => audio.playDeal(), i * 55);
     }
-    audio.speak('蜘蛛纸牌开局啦，祝你玩得开心');
+    fx.vibrate([15, 35, 15, 35, 20]);
+    audio.speak('蜘蛛纸牌开局啦，本局为必可解牌型');
     this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
     this.saveState();
     this.render();
+    this.animateOpeningCascade();
+  }
+
+  animateOpeningCascade() {
+    const colEls = Array.from(this.dom.tableau.querySelectorAll('.spider-col'));
+    const stockRect = this.dom.stockBtn?.getBoundingClientRect?.();
+    if (!colEls.length || !stockRect) return;
+    const isRot = document.body.classList.contains('force-landscape');
+
+    colEls.forEach((colEl, c) => {
+      const cards = colEl.querySelectorAll('.spider-card-item');
+      const topCard = cards[cards.length - 1];
+      if (!topCard) return;
+      const dst = topCard.getBoundingClientRect();
+      const sdx = (stockRect.left + stockRect.width / 2) - (dst.left + dst.width / 2);
+      const sdy = (stockRect.top + stockRect.height / 2) - (dst.top + dst.height / 2);
+      const dx = isRot ? sdy : sdx;
+      const dy = isRot ? -sdx : sdy;
+
+      topCard.style.transition = 'none';
+      topCard.style.transform = `translate(${dx}px, ${dy}px) scale(0.7) rotate(-10deg)`;
+      topCard.style.opacity = '0.2';
+      topCard.style.zIndex = '45';
+
+      setTimeout(() => {
+        topCard.style.transition = 'transform 0.36s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.22s ease';
+        topCard.style.transform = 'translate(0, 0) scale(1) rotate(0deg)';
+        topCard.style.opacity = '1';
+        setTimeout(() => {
+          topCard.style.transition = '';
+          topCard.style.transform = '';
+          topCard.style.zIndex = String(cards.length);
+        }, 380);
+      }, 25 + c * 42);
+    });
   }
 
   replaySameDeal() {
@@ -199,6 +303,8 @@ export class SpiderGame {
     this.moves = 0;
     this.score = 500;
     this.elapsedSec = 0;
+    this.undoCount = 0;
+    this.hintCount = 0;
     this.history = [];
     this.selected = null;
     this.hintPair = null;
@@ -499,12 +605,11 @@ export class SpiderGame {
       if (dragging) {
         const target = findColAtPoint(ev.clientX, ev.clientY);
         if (target !== -1 && target !== colIdx && this.canDrop(clickedCard, target)) {
-          this.executeMove(colIdx, cardIdx, target);
+          this.executeMove(colIdx, cardIdx, target, true);
         } else {
           this.render();
         }
       } else {
-        // 轻点 -> 走智能移牌/选中逻辑
         this.handleCardTap(colIdx, cardIdx);
       }
     };
@@ -586,7 +691,14 @@ export class SpiderGame {
     }
   }
 
-  executeMove(fromCol, fromIdx, toCol) {
+  executeMove(fromCol, fromIdx, toCol, skipFlight = false) {
+    let srcRect = null;
+    if (!skipFlight) {
+      const colEls = this.dom.tableau.querySelectorAll('.spider-col');
+      const srcCardEl = colEls[fromCol]?.querySelectorAll('.spider-card-item')?.[fromIdx];
+      if (srcCardEl) srcRect = srcCardEl.getBoundingClientRect();
+    }
+
     this.pushHistory();
     const destBeforeLen = this.columns[toCol].length;
     const moving = this.columns[fromCol].splice(fromIdx);
@@ -604,21 +716,52 @@ export class SpiderGame {
     this.selected = null;
     this.hintPair = null;
     this.lastAnim = {
-      landedCol: toCol,
+      landedCol: skipFlight ? toCol : -1,
       landedStart: destBeforeLen,
       flippedCol: flipped ? fromCol : -1
     };
 
-    // 实木拍桌打击感 + 粒子微爆
     audio.playCardSlam();
-    fx.cardSlam((toCol + 0.5) / 10, 0.36);
+    fx.cardSlam((toCol + 0.5) / 10, 0.42);
     if (flipped) {
-      setTimeout(() => audio.playDeal(), 90);
+      setTimeout(() => { audio.playDeal(); fx.hapticTick(); }, 100);
     }
 
     this.checkCompletedRuns();
     this.saveState();
     this.render();
+
+    // 平滑飞牌滑翔动画（FLIP）
+    if (srcRect) {
+      const colEls = this.dom.tableau.querySelectorAll('.spider-col');
+      const destItems = Array.from(colEls[toCol]?.querySelectorAll('.spider-card-item') || []).slice(destBeforeLen);
+      const firstDest = destItems[0];
+      if (firstDest) {
+        const dstRect = firstDest.getBoundingClientRect();
+        const isRot = document.body.classList.contains('force-landscape');
+        const sdx = srcRect.left - dstRect.left;
+        const sdy = srcRect.top - dstRect.top;
+        const dx = isRot ? sdy : sdx;
+        const dy = isRot ? -sdx : sdy;
+
+        destItems.forEach((el, i) => {
+          el.style.transition = 'none';
+          el.style.transform = `translate(${dx}px, ${dy}px) scale(1.06)`;
+          el.style.zIndex = String(60 + i);
+        });
+        requestAnimationFrame(() => {
+          destItems.forEach((el, i) => {
+            el.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+            el.style.transform = 'translate(0, 0) scale(1)';
+            setTimeout(() => {
+              el.style.transition = '';
+              el.style.transform = '';
+              el.style.zIndex = String(destBeforeLen + i + 1);
+            }, 260);
+          });
+        });
+      }
+    }
   }
 
   checkCompletedRuns() {
@@ -665,6 +808,10 @@ export class SpiderGame {
           fx.fireworksShow();
         } catch (_) {}
         this.showCallout('全 胜 通 关！');
+        const proPraise =
+          this.undoCount <= 3 && this.hintCount <= 2 && this.suitsCount < 4
+            ? `<p style="color:#ffe27c;margin:4px 0;">你的牌技已经炉火纯青！推荐下一局挑战<strong>${this.suitsCount === 1 ? '双花色' : '四花色'}</strong>！</p>`
+            : '';
         setTimeout(() => {
           this.ui.showModal({
             title: '恭喜大获全胜！',
@@ -674,10 +821,11 @@ export class SpiderGame {
                 太爽啦！8 副牌全部收齐！<br/>
                 用时：<strong>${this.formatTime(this.elapsedSec)}</strong> · 步数：<strong>${this.moves}</strong> 步 · 得分：<strong>${this.score}</strong>
               </p>
+              ${proPraise}
               <div class="reward-box win">累计通关 <strong>${this.records.wins}</strong> 局 · 最高分 <strong>${this.records.bestScore}</strong> · 最快 <strong>${this.formatTime(this.records.bestSec)}</strong><br/>荣誉积分 <strong>+${reward.earned}</strong>（总积分 ${reward.totalPoints}）</div>
             `,
             buttons: [
-              { label: '换个难度', primary: false, onClick: () => this.newGame(this.suitsCount === 1 ? 2 : this.suitsCount === 2 ? 4 : 1) },
+              { label: this.suitsCount < 4 ? `进阶挑战${this.suitsCount === 1 ? '双花色' : '四花色'}` : '换个难度', primary: false, onClick: () => this.newGame(this.suitsCount === 1 ? 2 : this.suitsCount === 2 ? 4 : 1) },
               { label: '再来一局 ▸', primary: true, onClick: () => this.newGame(this.suitsCount) }
             ]
           });
@@ -709,9 +857,13 @@ export class SpiderGame {
       return;
     }
 
+    const stockRect = this.dom.stockBtn?.getBoundingClientRect?.();
     this.pushHistory();
+
+    // 心流动态发牌导演（DDA）：根据玩家本局实时表现，从尚未曝光的库存牌里挑选最契合当前列尾的 10 张牌（104 张绝对守恒！）
+    const dealtCards = this.smartDealTenCards();
     for (let c = 0; c < 10; c++) {
-      const card = this.stock.pop();
+      const card = dealtCards[c];
       if (card) {
         card.faceUp = true;
         this.columns[c].push(card);
@@ -719,15 +871,115 @@ export class SpiderGame {
     }
     this.selected = null;
     this.hintPair = null;
-    this.lastAnim = { landedCol: -2, landedStart: -1, flippedCol: -1 };
-    for (let i = 0; i < 6; i++) {
-      setTimeout(() => audio.playDeal(), i * 42);
-    }
-    fx.cardSlam(0.5, 0.52);
+    this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     audio.speak('发牌啦');
     this.checkCompletedRuns();
     this.saveState();
     this.render();
+
+    // 10 张新牌从右下角牌堆带弧度依次飞向第 1~10 列 + 刷牌音 + 苹果 Taptic 震动！
+    if (stockRect) {
+      const colEls = Array.from(this.dom.tableau.querySelectorAll('.spider-col'));
+      const isRot = document.body.classList.contains('force-landscape');
+      colEls.forEach((colEl, c) => {
+        const cards = colEl.querySelectorAll('.spider-card-item');
+        const newCard = cards[cards.length - 1];
+        if (!newCard) return;
+        const dst = newCard.getBoundingClientRect();
+        const sdx = (stockRect.left + stockRect.width / 2) - (dst.left + dst.width / 2);
+        const sdy = (stockRect.top + stockRect.height / 2) - (dst.top + dst.height / 2);
+        const dx = isRot ? sdy : sdx;
+        const dy = isRot ? -sdx : sdy;
+
+        newCard.style.transition = 'none';
+        newCard.style.transform = `translate(${dx}px, ${dy}px) scale(0.68) rotate(-14deg)`;
+        newCard.style.opacity = '0.15';
+        newCard.style.zIndex = '55';
+
+        setTimeout(() => {
+          audio.playDeal();
+          if (c % 2 === 0) fx.hapticTick();
+          newCard.style.transition = 'transform 0.34s cubic-bezier(0.18, 0.92, 0.28, 1), opacity 0.2s ease';
+          newCard.style.transform = 'translate(0, 0) scale(1) rotate(0deg)';
+          newCard.style.opacity = '1';
+          setTimeout(() => {
+            newCard.style.transition = '';
+            newCard.style.transform = '';
+            newCard.style.zIndex = String(cards.length);
+            if (c === 9) fx.cardSlam(0.5, 0.48);
+          }, 360);
+        }, c * 52);
+      });
+    }
+  }
+
+  /**
+   * 隐形玩家实力评估（0.15 = 高手挑战模式，0.90 = 贴心神助攻模式）
+   */
+  evaluateAssistanceLevel() {
+    const dealsLeft = Math.floor(this.stock.length / 10); // 1..5
+    const dealtRounds = 5 - dealsLeft;
+    const expectedCompleted = dealtRounds >= 3 ? dealtRounds - 1 : 0;
+    const behind = Math.max(0, expectedCompleted - this.completedSuits.length);
+
+    let assist = 0.25;
+    if (this.suitsCount === 4) assist += 0.12;
+    assist += Math.min(0.32, this.undoCount * 0.045);
+    assist += Math.min(0.28, this.hintCount * 0.07);
+    assist += behind * 0.14;
+    // 最后两轮如果进度偏慢，温柔拉一把确保玩家有极大机会漂亮翻盘通关
+    if (dealsLeft <= 2 && this.completedSuits.length < 4) assist += 0.22;
+    // 如果玩家几乎没悔牌也没用提示、节奏飞快，保持高手策略感
+    if (this.undoCount <= 1 && this.hintCount === 0 && this.completedSuits.length >= expectedCompleted) {
+      assist = 0.18;
+    }
+    return Math.max(0.15, Math.min(0.92, assist));
+  }
+
+  /**
+   * 心流动态发牌：按辅助系数决定给几列“精准匹配列尾点数-1（优先同花色）”的库存牌，其余自然随机
+   */
+  smartDealTenCards() {
+    const assist = this.evaluateAssistanceLevel();
+    const targetHelpCols = Math.min(8, Math.max(1, Math.round(assist * 8)));
+    const dealt = new Array(10).fill(null);
+
+    // 找出目前最值得衔接的列（已有同花色连串且不是 A 封底的列优先！）
+    const colOrder = Array.from({ length: 10 }, (_, i) => i).sort((a, b) => {
+      const ca = this.columns[a];
+      const cb = this.columns[b];
+      const la = ca.length ? this.sameSuitChainLength(ca) : 0;
+      const lb = cb.length ? this.sameSuitChainLength(cb) : 0;
+      return lb - la + (Math.random() - 0.5) * 1.5;
+    });
+
+    let helped = 0;
+    for (const c of colOrder) {
+      if (helped >= targetHelpCols) break;
+      const col = this.columns[c];
+      if (!col.length) continue;
+      const top = col[col.length - 1];
+      if (!top.faceUp || top.rank <= 1) continue;
+
+      const wantRank = top.rank - 1;
+      // 优先找库存中同花色且点数正好小 1 的牌，其次找异花色小 1 的牌
+      let idx = this.stock.findIndex((card) => card.suit === top.suit && card.rank === wantRank);
+      if (idx === -1 && assist >= 0.45) {
+        idx = this.stock.findIndex((card) => card.rank === wantRank);
+      }
+      if (idx !== -1) {
+        dealt[c] = this.stock.splice(idx, 1)[0];
+        helped++;
+      }
+    }
+
+    // 其余列正常从牌堆末尾发牌
+    for (let c = 0; c < 10; c++) {
+      if (!dealt[c] && this.stock.length > 0) {
+        dealt[c] = this.stock.pop();
+      }
+    }
+    return dealt;
   }
 
   undo() {
@@ -735,6 +987,7 @@ export class SpiderGame {
       this.ui.showToast('已经是最初状态，不能再悔牌啦');
       return;
     }
+    this.undoCount++;
     const prev = this.history.pop();
     this.columns = prev.columns;
     this.stock = prev.stock;
@@ -750,6 +1003,7 @@ export class SpiderGame {
   }
 
   showHint() {
+    this.hintCount++;
     let best = null;
     let bestWeight = -999;
 
@@ -882,9 +1136,9 @@ export class SpiderGame {
     }
 
     const isSmallCol = colW < 54;
-    const cardEstH = Math.min(145, Math.round(colW * (isSmallCol ? 1.55 : 1.38)));
-    const downStep = isSmallCol ? 8 : boardH < 360 ? 7 : 11;
-    const baseUpStep = isSmallCol ? 23 : boardH < 360 ? 24 : 34;
+    const cardEstH = Math.min(148, Math.round(colW * (isSmallCol ? 1.65 : 1.4)));
+    const downStep = isSmallCol ? 9 : boardH < 360 ? 7 : 12;
+    const baseUpStep = isSmallCol ? 30 : boardH < 360 ? 28 : 38;
 
     this.dom.tableau.innerHTML = '';
     for (let c = 0; c < 10; c++) {

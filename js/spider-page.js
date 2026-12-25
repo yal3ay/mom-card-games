@@ -1,10 +1,10 @@
 /**
  * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
-import { audio } from './audio.js?v=17';
-import { SpiderGame } from './spider.js?v=17';
+import { audio } from './audio.js?v=19';
+import { SpiderGame } from './spider.js?v=21';
 import { ICONS } from './icons.js?v=12';
-import { fx } from './fx.js?v=16';
+import { fx } from './fx.js?v=19';
 
 const FOUR_COLOR_KEY = 'mom_spider_four_color_v1';
 
@@ -23,12 +23,19 @@ class SpiderStandaloneApp {
     this.spider.enter();
     this.spider.startTimer();
 
-    const unlockOnce = () => {
+    // iPhone Safari 音频解锁：监听 touchstart / touchend / click，确保第一次碰屏幕立刻唤醒音乐与音效！
+    const unlockAudio = () => {
       this.enterFullscreenSilent();
       audio.unlockAndStartMusic();
-      window.removeEventListener('pointerdown', unlockOnce);
+      if (audio.ctx && audio.ctx.state === 'running') {
+        window.removeEventListener('touchend', unlockAudio);
+        window.removeEventListener('click', unlockAudio);
+        window.removeEventListener('pointerdown', unlockAudio);
+      }
     };
-    window.addEventListener('pointerdown', unlockOnce);
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchend', unlockAudio);
+    window.addEventListener('click', unlockAudio);
 
     const onResize = () => {
       if (window.innerWidth > window.innerHeight && this.forceLandscape) {

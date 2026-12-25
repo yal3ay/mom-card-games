@@ -29,10 +29,47 @@ class ImpactFX {
     return { w, h };
   }
 
+  ensureIosHaptic() {
+    if (this._iosHapticLabel || typeof document === 'undefined') return this._iosHapticLabel;
+    try {
+      const label = document.createElement('label');
+      label.setAttribute('aria-hidden', 'true');
+      label.style.position = 'fixed';
+      label.style.top = '-999px';
+      label.style.left = '-999px';
+      label.style.opacity = '0';
+      label.style.pointerEvents = 'none';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.setAttribute('switch', '');
+      label.appendChild(input);
+      document.body.appendChild(label);
+      this._iosHapticLabel = label;
+    } catch (_) {}
+    return this._iosHapticLabel;
+  }
+
+  /* 统一触觉马达：安卓走 navigator.vibrate，iPhone Safari 17.4+ 走原生 Taptic Engine switch 触发！ */
   vibrate(pattern) {
     try {
-      if (navigator.vibrate) navigator.vibrate(pattern);
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+        return;
+      }
+      // iPhone Taptic Engine 触觉反馈
+      const label = this.ensureIosHaptic();
+      if (!label) return;
+      const pulses = Array.isArray(pattern) ? Math.min(3, Math.ceil(pattern.length / 2)) : 1;
+      for (let i = 0; i < pulses; i++) {
+        setTimeout(() => {
+          try { label.click(); } catch (_) {}
+        }, i * 75);
+      }
     } catch (_) {}
+  }
+
+  hapticTick() {
+    this.vibrate(10);
   }
 
   shakeScreen(heavy = false) {
