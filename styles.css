@@ -1212,8 +1212,14 @@ body.force-landscape .btn-landscape {
 
 @media (max-width: 460px) {
   body:not(.force-landscape) .hide-xs { display: none !important; }
+  body:not(.force-landscape) .top-bar { padding: 4px 5px; gap: 3px; }
+  body:not(.force-landscape) .top-left,
+  body:not(.force-landscape) .top-actions { gap: 3px; }
+  body:not(.force-landscape) .tractor-info-strip { gap: 3px; }
+  body:not(.force-landscape) .info-pill { padding: 3px 6px; font-size: 13px; }
+  body:not(.force-landscape) .info-pill strong { font-size: 14px; }
   body:not(.force-landscape) .btn-nav,
-  body:not(.force-landscape) .btn-action { padding: 0 8px; font-size: 14px; height: 36px; }
+  body:not(.force-landscape) .btn-action { padding: 0 7px; font-size: 13px; height: 34px; min-width: 32px; }
 }
 
 /* ================= 手机横屏紧凑高度优化（自动横屏 & 强制横屏通用） ================= */

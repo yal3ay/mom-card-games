@@ -2,9 +2,9 @@
  * 应用主控：首页导航、一键横屏大字模式、四色区分、祝福语编辑、设置面板与离线 PWA
  */
 
-import { audio } from './audio.js?v=4';
-import { SpiderGame } from './spider.js?v=4';
-import { TractorGame } from './tractor.js?v=4';
+import { audio } from './audio.js?v=5';
+import { SpiderGame } from './spider.js?v=5';
+import { TractorGame } from './tractor.js?v=5';
 
 const GREETING_KEY = 'mom_cards_greeting_v1';
 const DISPLAY_KEY = 'mom_cards_display_v2';
@@ -48,13 +48,17 @@ class AppController {
     };
     window.addEventListener('pointerdown', unlockOnce);
 
-    // 设备真实旋转横屏时自动退出 CSS 强制旋转，避免转歪
-    window.addEventListener('resize', () => {
+    // 设备真实旋转横屏时立即取消 CSS 强制旋转，绝不发生双重旋转！
+    const handleViewportChange = () => {
       if (window.innerWidth > window.innerHeight && this.displayPrefs.forceLandscape) {
-        this.setForceLandscape(false, true);
+        this.displayPrefs.forceLandscape = false;
+        document.body.classList.remove('force-landscape');
+        this.syncLandscapeButtons();
       }
       this.refreshActiveGame();
-    });
+    };
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', () => setTimeout(handleViewportChange, 120));
   }
 
   loadDisplayPrefs() {
@@ -74,21 +78,18 @@ class AppController {
   }
 
   setForceLandscape(on, silent = false) {
+    // 已经是真实横屏时，绝不叠加 CSS 旋转
+    if (on && window.innerWidth > window.innerHeight) {
+      on = false;
+    }
     this.displayPrefs.forceLandscape = on;
     document.body.classList.toggle('force-landscape', on);
     this.syncLandscapeButtons();
 
-    // 若浏览器支持原生锁定横屏（如安卓 Chrome PWA）也顺便尝试一下
-    if (on && window.innerWidth < window.innerHeight && screen.orientation?.lock) {
-      screen.orientation.lock('landscape').catch(() => {});
-    } else if (!on && screen.orientation?.unlock) {
-      try { screen.orientation.unlock(); } catch (_) {}
-    }
-
     if (!silent) {
       this.showToast(on ? '已切换横屏大字模式，请把手机横过来拿！' : '已切回竖屏模式');
     }
-    setTimeout(() => this.refreshActiveGame(), 60);
+    setTimeout(() => this.refreshActiveGame(), 80);
   }
 
   toggleFullscreen() {
@@ -110,23 +111,47 @@ class AppController {
     }
   }
 
-  toggleForceLandscape() {
-    if (window.innerWidth > window.innerHeight && !this.displayPrefs.forceLandscape) {
-      this.showToast('当前已经是横屏大字模式啦！');
+  async toggleForceLandscape() {
+    // 如果当前开启了 CSS 强制横屏 -> 切回竖屏
+    if (this.displayPrefs.forceLandscape) {
+      this.setForceLandscape(false);
       return;
     }
-    this.setForceLandscape(!this.displayPrefs.forceLandscape);
+
+    // 如果当前已经是原生横屏 -> 解锁方向或提示
+    if (window.innerWidth > window.innerHeight) {
+      if (screen.orientation?.unlock) {
+        try { screen.orientation.unlock(); } catch (_) {}
+      }
+      this.showToast('当前已经是系统真横屏啦！把手机竖着拿就会自动变竖屏');
+      return;
+    }
+
+    // 竖屏状态下点击“横屏”：优先尝试系统原生真横屏（支持左右横拿），不支持再降级为 CSS 旋转
+    if (screen.orientation?.lock) {
+      try {
+        await screen.orientation.lock('landscape');
+        this.displayPrefs.forceLandscape = false;
+        document.body.classList.remove('force-landscape');
+        this.syncLandscapeButtons();
+        this.showToast('已切换系统真横屏！');
+        setTimeout(() => this.refreshActiveGame(), 120);
+        return;
+      } catch (_) {}
+    }
+
+    this.setForceLandscape(true);
   }
 
   syncLandscapeButtons() {
     const on = this.displayPrefs.forceLandscape;
-    const label = on ? '🔄 竖屏' : '🔄 横屏';
+    const html = on ? '🔄<span class="hide-xs"> 竖屏</span>' : '🔄<span class="hide-xs"> 横屏</span>';
     const homeBtn = document.getElementById('home-toggle-landscape');
     if (homeBtn) homeBtn.textContent = on ? '🔄 切回竖屏模式' : '🔄 切换横屏大字模式';
     const spBtn = document.getElementById('spider-btn-landscape');
-    if (spBtn) spBtn.textContent = label;
+    if (spBtn) spBtn.innerHTML = html;
     const trBtn = document.getElementById('tractor-btn-landscape');
-    if (trBtn) trBtn.textContent = label;
+    if (trBtn) trBtn.innerHTML = html;
   }
 
   toggleFourColor() {
@@ -278,6 +303,7 @@ class AppController {
       if (gameType === 'spider') {
         extraButtons.unshift({ label: '❓ 玩法说明', primary: false, onClick: () => this.spider.showHelp() });
       } else if (gameType === 'tractor') {
+        extraButtons.unshift({ label: '👁️ 上轮', primary: false, onClick: () => this.tractor.showLastTrickModal() });
         extraButtons.unshift({ label: '📦 底牌', primary: false, onClick: () => this.tractor.showBottomModal() });
         extraButtons.unshift({ label: '🔄 新局', primary: false, onClick: () => document.getElementById('tractor-btn-new').click() });
       }

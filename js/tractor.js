@@ -899,7 +899,7 @@ export class TractorGame {
       const newBest = this.getTrickWinningEntry(this.currentTrick);
       if (newBest.seat === seat && prevBest && lead.suit !== 'TRUMP' && analysis.suit === 'TRUMP') {
         audio.playChime();
-        audio.speak(`${SEAT_NAMES[seat]}毙牌！`);
+        audio.speak(`${SEAT_NAMES[seat]}主牌杀！`);
       }
     }
 
@@ -1296,12 +1296,12 @@ export class TractorGame {
     this.dom.points.textContent = String(this.defenderPoints);
 
     if (this.bidderSeat === null) {
-      this.dom.trumpPill.textContent = '主花色：待定';
+      this.dom.trumpPill.textContent = '主:待定';
     } else if (this.trumpSuit === null) {
-      this.dom.trumpPill.textContent = '主花色：👑 无主';
+      this.dom.trumpPill.textContent = '主:👑无主';
     } else {
       const info = SUIT_INFO[this.trumpSuit];
-      this.dom.trumpPill.textContent = `主花色：${info.symbol} ${info.name}`;
+      this.dom.trumpPill.textContent = `主:${info.symbol}${info.name}`;
     }
 
     if (this.dealerSeat === null) {

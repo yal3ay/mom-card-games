@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <div id="app">
@@ -142,10 +142,10 @@
 
         <div class="top-actions">
           <button class="btn-action" id="tractor-btn-fullscreen" title="全屏隐藏地址栏">⛶</button>
-          <button class="btn-action btn-landscape" id="tractor-btn-landscape" title="切换横屏放大">🔄 横屏</button>
-          <button class="btn-action" id="tractor-btn-last">👁️<span class="hide-sm"> 上轮</span></button>
+          <button class="btn-action btn-landscape" id="tractor-btn-landscape" title="切换横屏放大">🔄<span class="hide-xs"> 横屏</span></button>
+          <button class="btn-action hide-xs" id="tractor-btn-last">👁️<span class="hide-sm"> 上轮</span></button>
           <button class="btn-action hide-xs" id="tractor-btn-bottom">📦<span class="hide-sm"> 底牌</span></button>
-          <button class="btn-action btn-undo" id="tractor-btn-undo">↩️<span class="hide-xs"> 悔牌</span></button>
+          <button class="btn-action btn-undo" id="tractor-btn-undo" title="悔牌">↩️<span class="hide-xs"> 悔牌</span></button>
           <button class="btn-action btn-new hide-xs" id="tractor-btn-new">🔄<span class="hide-sm"> 新局</span></button>
           <button class="btn-action btn-icon-only" id="tractor-btn-audio" title="声音与显示设置">⚙️</button>
           <button class="btn-action btn-icon-only hide-xs" id="tractor-btn-help" title="玩法说明">❓</button>
@@ -254,6 +254,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/app.js?v=4"></script>
+  <script type="module" src="./js/app.js?v=5"></script>
 </body>
 </html>
