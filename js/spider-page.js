@@ -1,20 +1,27 @@
 /**
- * 独立《妈妈的蜘蛛纸牌》专页主控
+ * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
-import { audio } from './audio.js?v=12';
-import { SpiderGame } from './spider.js?v=15';
+import { audio } from './audio.js?v=17';
+import { SpiderGame } from './spider.js?v=17';
 import { ICONS } from './icons.js?v=12';
+import { fx } from './fx.js?v=16';
+
+const FOUR_COLOR_KEY = 'mom_spider_four_color_v1';
 
 class SpiderStandaloneApp {
   constructor() {
     this.toastTimer = null;
     this.modalDismissible = true;
     this.forceLandscape = false;
+    this.fourColor = localStorage.getItem(FOUR_COLOR_KEY) === '1';
+    document.body.classList.toggle('four-color-mode', this.fourColor);
+
     this.spider = new SpiderGame(this);
 
     this.initModals();
     this.initControls();
     this.spider.enter();
+    this.spider.startTimer();
 
     const unlockOnce = () => {
       this.enterFullscreenSilent();
@@ -45,7 +52,7 @@ class SpiderStandaloneApp {
 
   syncLandscapeBtn() {
     const btn = document.getElementById('spider-btn-landscape');
-    if (btn) btn.textContent = this.forceLandscape ? '竖屏' : '横屏大牌';
+    if (btn) btn.textContent = this.forceLandscape ? '竖屏' : '横屏';
   }
 
   initControls() {
@@ -90,18 +97,36 @@ class SpiderStandaloneApp {
         wrap.appendChild(btn);
       };
 
+      makeBtn(ICONS.cards, () => `四色区分花色：${this.fourColor ? '已开启（绿梅花·蓝方块）' : '经典红黑'}`, () => {
+        this.fourColor = !this.fourColor;
+        document.body.classList.toggle('four-color-mode', this.fourColor);
+        localStorage.setItem(FOUR_COLOR_KEY, this.fourColor ? '1' : '0');
+        this.showToast(this.fourColor ? '已开启四色花色，四花色更好认' : '已切回经典红黑双色');
+      });
       makeBtn(ICONS.music, () => `音乐风格：${audio.getStyleLabel()}（点击切换）`, () => {
         const next = audio.cycleMusicStyle();
         this.showToast(`已切换音乐：${next.label}`);
       });
       makeBtn(ICONS.music, () => `背景音乐：${audio.prefs.music ? '已开启' : '已关闭'}`, () => audio.toggle('music'));
       makeBtn(ICONS.voice, () => `中文语音：${audio.prefs.voice ? '已开启' : '已关闭'}`, () => audio.toggle('voice'));
-      makeBtn(ICONS.sfx, () => `出牌音效：${audio.prefs.sfx ? '已开启' : '已关闭'}`, () => audio.toggle('sfx'));
+      makeBtn(ICONS.sfx, () => `打击音效：${audio.prefs.sfx ? '已开启' : '已关闭'}`, () => audio.toggle('sfx'));
+      makeBtn(ICONS.fullscreen, () => '切换全屏模式', () => {
+        const doc = document;
+        if (!doc.fullscreenElement && !doc.webkitFullscreenElement) this.enterFullscreenSilent();
+        else (doc.exitFullscreen || doc.webkitExitFullscreen)?.call(doc);
+      });
+
+      const rec = this.spider.records;
+      const statsDiv = document.createElement('div');
+      statsDiv.className = 'reward-box win';
+      statsDiv.innerHTML = `累计通关 <strong>${rec.wins}</strong> 局 · 最高分 <strong>${rec.bestScore}</strong> · 最快 <strong>${rec.bestSec ? this.spider.formatTime(rec.bestSec) : '--:--'}</strong>`;
+      wrap.appendChild(statsDiv);
 
       this.showModal({
-        title: '音乐与声音设置',
+        title: '设置与个人战绩',
         node: wrap,
         buttons: [
+          { label: '重玩本局', primary: false, onClick: () => this.spider.replaySameDeal() },
           { label: '玩法说明', primary: false, onClick: () => this.spider.showHelp() },
           { label: '完成', primary: true }
         ]
@@ -166,32 +191,7 @@ class SpiderStandaloneApp {
   }
 
   launchConfetti() {
-    const canvas = document.getElementById('confetti-canvas');
-    if (!canvas) return;
-    canvas.classList.remove('hidden');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    const ctx = canvas.getContext('2d');
-    const colors = ['#f6d36b', '#e63946', '#ff9f1c', '#2ec4b6', '#ffffff'];
-    const pieces = Array.from({ length: 100 }, () => ({
-      x: Math.random() * canvas.width, y: -20 - Math.random() * 160,
-      w: 8 + Math.random() * 8, h: 6 + Math.random() * 6,
-      vx: (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 5,
-      rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 0.2,
-      color: colors[Math.floor(Math.random() * colors.length)]
-    }));
-    let frame = 0;
-    const tick = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      pieces.forEach((p) => {
-        p.x += p.vx; p.y += p.vy; p.rot += p.vr;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-        ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
-      });
-      if (++frame < 150) requestAnimationFrame(tick);
-      else canvas.classList.add('hidden');
-    };
-    tick();
+    fx.fireworksShow();
   }
 }
 

@@ -5,11 +5,13 @@
  * - 支持单花色 / 双花色 / 四花色、无限悔牌、拆牌智能提示、本地存档
  */
 
-import { audio } from './audio.js?v=12';
+import { audio } from './audio.js?v=17';
 import { createCardElement, SUIT_INFO } from './cards.js?v=2';
 import { careerStats } from './stats.js?v=15';
+import { fx } from './fx.js?v=16';
 
 const SAVE_KEY = 'mom_cards_spider_save_v1';
+const RECORD_KEY = 'mom_cards_spider_records_v1';
 
 export class SpiderGame {
   constructor(ui) {
@@ -20,10 +22,17 @@ export class SpiderGame {
     this.completedSuits = [];
     this.moves = 0;
     this.score = 500;
+    this.elapsedSec = 0;
+    this.timerInterval = null;
+    this.initialDealSnapshot = null;
+    this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     this.history = [];
     this.selected = null; // { col, idx }
     this.hintPair = null; // { fromCol, fromIdx, toCol }
     this.dragState = null;
+
+    this.records = { bestScore: 0, bestSec: 0, wins: 0, streak: 0 };
+    this.loadRecords();
 
     this.dom = {
       tableau: document.getElementById('spider-tableau'),
@@ -33,6 +42,7 @@ export class SpiderGame {
       completedCount: document.getElementById('spider-completed-count'),
       moves: document.getElementById('spider-moves'),
       score: document.getElementById('spider-score'),
+      timer: document.getElementById('spider-timer'),
       tipBanner: document.getElementById('spider-tip-banner'),
       diffPills: document.getElementById('spider-difficulty-pills')
     };
@@ -46,18 +56,15 @@ export class SpiderGame {
     document.getElementById('spider-btn-undo').addEventListener('click', () => this.undo());
     document.getElementById('spider-btn-hint').addEventListener('click', () => this.showHint());
     document.getElementById('spider-btn-new').addEventListener('click', () => {
-      if (this.moves > 2 && this.completedSuits.length < 8) {
-        this.ui.showModal({
-          title: '重新开一局？',
-          html: '<p>当前这局牌还没打完，确定要重新发一副新牌吗？</p>',
-          buttons: [
-            { label: '继续玩这局', primary: false },
-            { label: '重新开局', primary: true, onClick: () => this.newGame(this.suitsCount) }
-          ]
-        });
-      } else {
-        this.newGame(this.suitsCount);
-      }
+      this.ui.showModal({
+        title: '开始新局或重玩本局',
+        html: '<p>你可以用<strong>同一副牌重头再挑战</strong>，或者直接发一副全新的牌！</p>',
+        buttons: [
+          { label: '继续玩', primary: false },
+          { label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() },
+          { label: '发新牌', primary: true, onClick: () => this.newGame(this.suitsCount) }
+        ]
+      });
     });
 
     this.dom.diffPills.querySelectorAll('.mode-pill').forEach((btn) => {
@@ -162,15 +169,84 @@ export class SpiderGame {
     this.completedSuits = [];
     this.moves = 0;
     this.score = 500;
+    this.elapsedSec = 0;
     this.history = [];
     this.selected = null;
     this.hintPair = null;
+    this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
+    this.initialDealSnapshot = this.snapshot();
+    this.startTimer();
 
-    audio.playDeal();
-    audio.speak('蜘蛛纸牌开局啦，祝妈妈玩得开心');
+    // 连续刷牌发牌音效
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => audio.playDeal(), i * 55);
+    }
+    audio.speak('蜘蛛纸牌开局啦，祝你玩得开心');
     this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
     this.saveState();
     this.render();
+  }
+
+  replaySameDeal() {
+    if (!this.initialDealSnapshot) {
+      this.newGame(this.suitsCount);
+      return;
+    }
+    const snap = this.initialDealSnapshot;
+    this.columns = snap.columns.map((col) => col.map((c) => ({ ...c })));
+    this.stock = snap.stock.map((c) => ({ ...c }));
+    this.completedSuits = [];
+    this.moves = 0;
+    this.score = 500;
+    this.elapsedSec = 0;
+    this.history = [];
+    this.selected = null;
+    this.hintPair = null;
+    this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
+    this.startTimer();
+    audio.playDeal();
+    this.ui.showToast('已重置为同一副牌，再挑战一次吧！');
+    this.saveState();
+    this.render();
+  }
+
+  loadRecords() {
+    try {
+      const r = JSON.parse(localStorage.getItem(RECORD_KEY) || 'null');
+      if (r) this.records = { ...this.records, ...r };
+    } catch (_) {}
+  }
+
+  saveRecords() {
+    try {
+      localStorage.setItem(RECORD_KEY, JSON.stringify(this.records));
+    } catch (_) {}
+  }
+
+  formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  startTimer() {
+    clearInterval(this.timerInterval);
+    this.timerInterval = setInterval(() => {
+      if (this.completedSuits.length < 8) {
+        this.elapsedSec++;
+        if (this.dom.timer) this.dom.timer.textContent = this.formatTime(this.elapsedSec);
+      }
+    }, 1000);
+  }
+
+  showCallout(text) {
+    const el = document.getElementById('spider-fx-callout');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'fx-callout';
+    void el.offsetWidth;
+    clearTimeout(this._fxTimer);
+    this._fxTimer = setTimeout(() => el.classList.add('hidden'), 1350);
   }
 
   snapshot() {
@@ -512,20 +588,34 @@ export class SpiderGame {
 
   executeMove(fromCol, fromIdx, toCol) {
     this.pushHistory();
+    const destBeforeLen = this.columns[toCol].length;
     const moving = this.columns[fromCol].splice(fromIdx);
     this.columns[toCol].push(...moving);
 
+    let flipped = false;
     const src = this.columns[fromCol];
     if (src.length > 0 && !src[src.length - 1].faceUp) {
       src[src.length - 1].faceUp = true;
+      flipped = true;
     }
 
     this.moves++;
     this.score = Math.max(0, this.score - 1);
     this.selected = null;
     this.hintPair = null;
+    this.lastAnim = {
+      landedCol: toCol,
+      landedStart: destBeforeLen,
+      flippedCol: flipped ? fromCol : -1
+    };
 
-    audio.playCardTap();
+    // 实木拍桌打击感 + 粒子微爆
+    audio.playCardSlam();
+    fx.cardSlam((toCol + 0.5) / 10, 0.36);
+    if (flipped) {
+      setTimeout(() => audio.playDeal(), 90);
+    }
+
     this.checkCompletedRuns();
     this.saveState();
     this.render();
@@ -559,35 +649,46 @@ export class SpiderGame {
 
     if (completedNow) {
       if (this.completedSuits.length === 8) {
+        clearInterval(this.timerInterval);
+        this.records.wins++;
+        this.records.streak++;
+        if (this.score > this.records.bestScore) this.records.bestScore = this.score;
+        if (!this.records.bestSec || this.elapsedSec < this.records.bestSec) this.records.bestSec = this.elapsedSec;
+        this.saveRecords();
+
         const reward = careerStats.recordWin('spider', 180 + this.suitsCount * 40);
         this.ui.updateCareerUI?.();
         try {
-          audio.playWin();
-          audio.speak('太厉害了，恭喜妈妈全部收齐赢啦！');
-          this.ui.launchConfetti();
+          audio.playImpactBoom(true);
+          setTimeout(() => audio.playWin(), 240);
+          audio.speak('太厉害了，8副牌全部收齐，大获全胜！');
+          fx.fireworksShow();
         } catch (_) {}
+        this.showCallout('全 胜 通 关！');
         setTimeout(() => {
           this.ui.showModal({
-            title: '🎉 恭喜妈妈大获全胜！',
+            title: '恭喜大获全胜！',
             dismissible: false,
             html: `
               <p style="font-size:20px;text-align:center;">
-                太棒啦！8 副牌全部收齐！<br/>
-                本局步数：<strong>${this.moves}</strong> 步 · 牌面分：<strong>${this.score}</strong>
+                太爽啦！8 副牌全部收齐！<br/>
+                用时：<strong>${this.formatTime(this.elapsedSec)}</strong> · 步数：<strong>${this.moves}</strong> 步 · 得分：<strong>${this.score}</strong>
               </p>
-              <div class="reward-box win">🏆 荣誉积分 <strong>+${reward.earned}</strong>${reward.streak >= 2 ? ` · 🔥 <strong>${reward.streak} 连胜！</strong>` : ''}<br/>当前称号：<strong>${reward.title}</strong>（总积分 ${reward.totalPoints}）</div>
+              <div class="reward-box win">累计通关 <strong>${this.records.wins}</strong> 局 · 最高分 <strong>${this.records.bestScore}</strong> · 最快 <strong>${this.formatTime(this.records.bestSec)}</strong><br/>荣誉积分 <strong>+${reward.earned}</strong>（总积分 ${reward.totalPoints}）</div>
             `,
             buttons: [
-              { label: '返回主页', primary: false, onClick: () => this.ui.goHome() },
-              { label: '再来一局 ▶', primary: true, onClick: () => this.newGame(this.suitsCount) }
+              { label: '换个难度', primary: false, onClick: () => this.newGame(this.suitsCount === 1 ? 2 : this.suitsCount === 2 ? 4 : 1) },
+              { label: '再来一局 ▸', primary: true, onClick: () => this.newGame(this.suitsCount) }
             ]
           });
-        }, 400);
+        }, 500);
       } else {
         this.ui.announceRewardExtras?.(careerStats.recordActivityProgress(40));
-        audio.playChime();
-        audio.speak(`收齐第${this.completedSuits.length}副牌，真棒！`);
-        this.ui.showToast(`🎉 太棒了！已收齐 ${this.completedSuits.length}/8 副牌！`);
+        audio.playImpactBoom(true);
+        fx.tractorExplosion();
+        this.showCallout(`收齐第 ${this.completedSuits.length} 副！+100`);
+        audio.speak(`太棒了，收齐第${this.completedSuits.length}副牌！`);
+        this.ui.showToast(`收齐第 ${this.completedSuits.length}/8 副牌！+100 分`);
       }
     }
   }
@@ -618,7 +719,11 @@ export class SpiderGame {
     }
     this.selected = null;
     this.hintPair = null;
-    audio.playDeal();
+    this.lastAnim = { landedCol: -2, landedStart: -1, flippedCol: -1 };
+    for (let i = 0; i < 6; i++) {
+      setTimeout(() => audio.playDeal(), i * 42);
+    }
+    fx.cardSlam(0.5, 0.52);
     audio.speak('发牌啦');
     this.checkCompletedRuns();
     this.saveState();
@@ -738,6 +843,7 @@ export class SpiderGame {
     this.dom.completedCount.textContent = String(this.completedSuits.length);
     this.dom.moves.textContent = String(this.moves);
     this.dom.score.textContent = String(this.score);
+    if (this.dom.timer) this.dom.timer.textContent = this.formatTime(this.elapsedSec);
     const dealsLeft = Math.floor(this.stock.length / 10);
     this.dom.dealsLeft.textContent = String(dealsLeft);
     this.dom.stockBtn.disabled = dealsLeft === 0;
@@ -826,6 +932,16 @@ export class SpiderGame {
           cardEl.classList.add('draggable');
         } else if (card.faceUp) {
           cardEl.classList.add('dimmed');
+        }
+
+        if (
+          (this.lastAnim.landedCol === c && idx >= this.lastAnim.landedStart) ||
+          (this.lastAnim.landedCol === -2 && idx === colCards.length - 1)
+        ) {
+          cardEl.classList.add('just-landed');
+        }
+        if (this.lastAnim.flippedCol === c && idx === colCards.length - 1) {
+          cardEl.classList.add('just-flipped');
         }
 
         cardEl.style.top = `${topOffset}px`;

@@ -509,8 +509,8 @@ class AudioEngine {
   }
 
   speak(text) {
-    if (!this.prefs.voice) return;
-    // 在原生安卓 App 里直接调用系统中文语音播报（更清晰稳定！）
+    if (!this.prefs.voice || !text) return;
+    // 在原生安卓 App 里直接调用系统中文语音播报（最稳定）
     if (typeof window !== 'undefined' && window.AndroidVoice && typeof window.AndroidVoice.speak === 'function') {
       try {
         window.AndroidVoice.speak(text);
@@ -519,14 +519,27 @@ class AudioEngine {
     }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'zh-CN';
-      utter.rate = 0.94;
-      utter.pitch = 1.04;
-      utter.volume = 0.95;
-      if (this.zhVoice) utter.voice = this.zhVoice;
-      window.speechSynthesis.speak(utter);
+      const synth = window.speechSynthesis;
+      // 修复安卓 Chrome 同步 cancel()+speak() 导致静音吞词的著名 bug
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
+      if (synth.paused) {
+        synth.resume();
+      }
+      clearTimeout(this._speakTimer);
+      this._speakTimer = setTimeout(() => {
+        try {
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'zh-CN';
+          utter.rate = 0.94;
+          utter.pitch = 1.04;
+          utter.volume = 1.0;
+          if (this.zhVoice) utter.voice = this.zhVoice;
+          synth.resume();
+          synth.speak(utter);
+        } catch (_) {}
+      }, 60);
     } catch (_) {}
   }
 }
