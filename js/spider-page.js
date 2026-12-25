@@ -32,14 +32,30 @@ class SpiderStandaloneApp {
 
     const onResize = () => {
       if (window.innerWidth > window.innerHeight && this.forceLandscape) {
-        this.forceLandscape = false;
-        document.body.classList.remove('force-landscape');
-        this.syncLandscapeBtn();
+        this.applyForceLandscape(false);
+      } else if (this.forceLandscape) {
+        this.applyForceLandscape(true);
       }
       this.spider.render();
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
+  }
+
+  applyForceLandscape(on) {
+    this.forceLandscape = on;
+    const app = document.getElementById('app');
+    document.body.classList.toggle('force-landscape', on);
+    if (app) {
+      if (on) {
+        app.style.width = `${window.innerHeight}px`;
+        app.style.height = `${window.innerWidth}px`;
+      } else {
+        app.style.width = '';
+        app.style.height = '';
+      }
+    }
+    this.syncLandscapeBtn();
   }
 
   enterFullscreenSilent() {
@@ -52,15 +68,14 @@ class SpiderStandaloneApp {
 
   syncLandscapeBtn() {
     const btn = document.getElementById('spider-btn-landscape');
-    if (btn) btn.textContent = this.forceLandscape ? '竖屏' : '横屏';
+    if (btn) btn.textContent = this.forceLandscape ? '退回竖屏' : '横屏';
   }
 
   initControls() {
     document.getElementById('spider-btn-landscape')?.addEventListener('click', async () => {
       if (this.forceLandscape) {
-        this.forceLandscape = false;
-        document.body.classList.remove('force-landscape');
-        this.syncLandscapeBtn();
+        this.applyForceLandscape(false);
+        this.showToast('已切回竖屏模式');
         setTimeout(() => this.spider.render(), 80);
         return;
       }
@@ -75,10 +90,8 @@ class SpiderStandaloneApp {
           return;
         } catch (_) {}
       }
-      this.forceLandscape = true;
-      document.body.classList.add('force-landscape');
-      this.syncLandscapeBtn();
-      this.showToast('已切换横屏大牌模式，请把手机横过来拿');
+      this.applyForceLandscape(true);
+      this.showToast('已铺满横屏大牌，点“退回竖屏”随时可切回');
       setTimeout(() => this.spider.render(), 80);
     });
 
