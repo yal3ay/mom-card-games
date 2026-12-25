@@ -1,15 +1,15 @@
-const CACHE_NAME = 'mom-tractor-v13';
+const CACHE_NAME = 'mom-tractor-v14';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=12',
+  './styles.css?v=14',
   './manifest.json',
   './js/icons.js?v=12',
   './js/audio.js?v=12',
   './js/cards.js?v=2',
   './js/stats.js?v=12',
-  './js/tractor.js?v=13',
-  './js/app.js?v=13',
+  './js/tractor.js?v=14',
+  './js/app.js?v=14',
   './assets/card-back.jpg',
   './assets/app-icon.png',
   './assets/app-icon-192.png',

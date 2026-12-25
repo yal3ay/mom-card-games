@@ -3,7 +3,7 @@
  */
 
 import { audio } from './audio.js?v=12';
-import { TractorGame } from './tractor.js?v=13';
+import { TractorGame } from './tractor.js?v=14';
 import { careerStats, MEDALS } from './stats.js?v=12';
 import { ICONS } from './icons.js?v=12';
 
@@ -30,6 +30,7 @@ class AppController {
     this.registerPWA();
 
     const unlockOnce = () => {
+      this.enterFullscreenSilent();
       audio.unlockAndStartMusic();
       window.removeEventListener('pointerdown', unlockOnce);
     };
@@ -298,12 +299,26 @@ class AppController {
     });
   }
 
+  enterFullscreenSilent() {
+    if (window.AndroidVoice) return;
+    const doc = document;
+    const el = doc.documentElement;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) return;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(el))
+        .then(() => setTimeout(() => this.refreshActiveGame(), 150))
+        .catch(() => {});
+    }
+  }
+
   initNavigation() {
     document.getElementById('btn-enter-tractor').addEventListener('click', () => {
+      this.enterFullscreenSilent();
       audio.unlockAndStartMusic();
       audio.playCardTap();
       this.switchScreen('tractor');
-      setTimeout(() => this.tractor.enter(), 30);
+      setTimeout(() => this.tractor.enter(), 60);
     });
 
     document.getElementById('tractor-btn-home').addEventListener('click', () => {

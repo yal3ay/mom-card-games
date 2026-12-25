@@ -1566,16 +1566,22 @@ export class TractorGame {
       this.dom.btnPlay.disabled = !isMomTurn || this.selectedIds.size === 0;
     }
 
-    // 纯竖屏超大双排手牌排布（超过 13 张分上下两排，每张牌宽 68~82px 超大清晰！）
+    // 纯竖屏精准防溢出排布：<=11 张单排，12~26 张 2 排，27~33 张（扣底）自动 3 排，严格贴合容器宽绝不把左边大王顶出屏幕！
     const hand = this.hands[0];
     this.dom.momHand.innerHTML = '';
 
     const appEl = document.getElementById('app');
-    const effW = Math.max(320, (appEl?.clientWidth || window.innerWidth) - 24);
-    const cardW = effW >= 520 ? 82 : 68;
-    const maxSingleRow = 13;
+    const effW = Math.max(300, (this.dom.momHand.clientWidth || appEl?.clientWidth || window.innerWidth) - 18);
+    const cardW = effW >= 520 ? 82 : 60;
+
     const rows = [];
-    if (hand.length > maxSingleRow) {
+    if (hand.length >= 27) {
+      // 扣底 33 张 -> 3 排（11 + 11 + 11），每张宽敞露头绝不溢出！
+      const per = Math.ceil(hand.length / 3);
+      rows.push(hand.slice(0, per));
+      rows.push(hand.slice(per, per * 2));
+      rows.push(hand.slice(per * 2));
+    } else if (hand.length > 11) {
       const splitAt = Math.ceil(hand.length / 2);
       rows.push(hand.slice(0, splitAt));
       rows.push(hand.slice(splitAt));
@@ -1583,17 +1589,20 @@ export class TractorGame {
       rows.push(hand);
     }
 
-    rows.forEach((rowCards) => {
+    this.dom.momHand.classList.toggle('rows-3', rows.length >= 3);
+
+    rows.forEach((rowCards, rowIdx) => {
       const rowEl = document.createElement('div');
       rowEl.className = 'hand-row';
+      rowEl.style.zIndex = String(rowIdx + 1);
       const n = rowCards.length;
-      // 计算刚好铺满可用宽度的理想间距（牌越少展开越宽，牌多时也保证至少 24px-30px 露头）
-      let step = cardW - 22;
+      // 严格按容器宽度计算步距，绝不超出左右边缘半像素！
+      let step = cardW - 14;
       if (n > 1) {
         const fitStep = Math.floor((effW - cardW) / (n - 1));
-        step = Math.max(24, Math.min(cardW - 14, fitStep));
+        step = Math.max(16, Math.min(cardW - 12, fitStep));
       }
-      const overlap = step - cardW; // 负值 margin-left
+      const overlap = step - cardW;
 
       rowCards.forEach((card, idx) => {
         const wrap = document.createElement('div');
