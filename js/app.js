@@ -3,7 +3,7 @@
  */
 
 import { audio } from './audio.js?v=12';
-import { TractorGame } from './tractor.js?v=12';
+import { TractorGame } from './tractor.js?v=13';
 import { careerStats, MEDALS } from './stats.js?v=12';
 import { ICONS } from './icons.js?v=12';
 

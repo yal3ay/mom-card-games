@@ -838,7 +838,9 @@ export class TractorGame {
     const picks = this.pickSmartBuryCards(this.hands[0]);
     this.selectedIds = new Set(picks.map((c) => c.id));
     audio.playCardTap();
-    this.ui.showToast('已帮您挑好 8 张建议扣底的牌，满意的话点“确认扣底”即可');
+    const msg = '已帮妈妈选好8张建议扣底的牌，满意的话点扣底就行';
+    this.ui.showToast(msg);
+    audio.speak(msg);
     this.renderHandAndControls();
   }
 
@@ -931,7 +933,9 @@ export class TractorGame {
       const analysis = this.analyzePlay(selected);
       if (!analysis || analysis.type === 'mixed') {
         audio.playSoftError();
-        this.ui.showToast('领出多张牌时，必须是同一门花色（或全是主牌）哦');
+        const msg = '领出多张牌时，必须是同一门花色或全是主牌哦';
+        this.ui.showToast(msg);
+        audio.speak(msg);
         return;
       }
       if (analysis.type === 'throw') {
@@ -951,6 +955,7 @@ export class TractorGame {
       if (!check.ok) {
         audio.playSoftError();
         this.ui.showToast(check.reason);
+        audio.speak(check.reason);
         return;
       }
       this.commitPlay(0, selected);
@@ -1175,19 +1180,36 @@ export class TractorGame {
     this.commitPlay(seat, chosen);
   }
 
+  describeCardsForVoice(cards) {
+    if (!cards || !cards.length) return '';
+    const analysis = this.analyzePlay(cards);
+    const first = cards[0];
+    const suitName = first.suit === 'joker' ? '' : SUIT_INFO[first.suit]?.name || '';
+    const rankName = RANK_LABELS[first.rank] || String(first.rank);
+    if (cards.length === 1) return `${suitName}${rankName}`;
+    if (analysis?.type === 'pair') return `一对${suitName}${rankName}`;
+    if (analysis?.type === 'tractor') return `${analysis.suit === 'TRUMP' ? '主牌' : suitName}拖拉机`;
+    return `这${cards.length}张牌`;
+  }
+
   applyHintForMom() {
     if (this.phase === 'burying' && this.dealerSeat === 0) {
       this.autoSelectBuryForMom();
       return;
     }
     if (this.phase !== 'playing' || this.currentTurn !== 0 || this.currentTrick.length >= 4) {
-      this.ui.showToast('还没轮到妈妈出牌哦，请稍等一秒');
+      const msg = '还没轮到妈妈出牌哦，请稍等一下';
+      this.ui.showToast(msg);
+      audio.speak(msg);
       return;
     }
     const suggestion = this.chooseSmartPlay(0);
     this.selectedIds = new Set(suggestion.map((c) => c.id));
     audio.playCardTap();
-    this.ui.showToast('已为您选好推荐的牌，点金色“出牌”按钮即可打出！');
+    const desc = this.describeCardsForVoice(suggestion);
+    const msg = `建议出${desc}，点金色出牌按钮就能打出去`;
+    this.ui.showToast(msg);
+    audio.speak(msg);
     this.renderHandAndControls();
   }
 
@@ -1650,29 +1672,28 @@ export class TractorGame {
     const onMove = (ev) => {
       if (ev.pointerId !== pointerId) return;
       ev.preventDefault();
-      const rawDx = ev.clientX - startX;
-      const rawDy = ev.clientY - startY;
-      // 旋转 90° 强制横屏时，逻辑向右=rawDy，逻辑向下=-rawDx
-      const dx = isForcedLandscape ? rawDy : rawDx;
-      const dy = isForcedLandscape ? -rawDx : rawDy;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
 
       if (mode === 'pending') {
-        if (Math.hypot(dx, dy) < 10) return;
-        if (Math.abs(dy) >= Math.abs(dx) * 1.15) {
-          mode = 'vertical';
-        } else {
+        const hitNow = findCardIdAtPoint(ev.clientX, ev.clientY);
+        // 优先灵敏响应左右滑过选牌（划到相邻牌或横向移动 >= 8px 立刻进入左右连选模式）
+        if ((hitNow !== null && hitNow !== startCardId) || (Math.abs(dx) >= 8 && Math.abs(dx) >= Math.abs(dy) * 0.7)) {
           mode = 'horizontal';
           touchedIds.add(startCardId);
           applyCardState(startCardId, targetStateForHorizontal);
+        } else if (Math.abs(dy) >= 16 && Math.abs(dx) < 12) {
+          mode = 'vertical';
+        } else {
+          return;
         }
       }
 
       if (mode === 'vertical' && !verticalApplied) {
-        // 下滑(dy > 14)放回牌，上滑(dy < -14)选起牌
-        if (dy > 14) {
+        if (dy > 16) {
           verticalApplied = true;
           applyCardState(startCardId, false);
-        } else if (dy < -14) {
+        } else if (dy < -16) {
           verticalApplied = true;
           applyCardState(startCardId, true);
         }
