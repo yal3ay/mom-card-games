@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="妈妈纸牌" />
+  <meta name="theme-color" content="#0e3b2c" />
+  <title>妈妈的纸牌时光 · 蜘蛛纸牌 &amp; 拖拉机</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/app-icon.png" />
+  <link rel="icon" type="image/png" href="./assets/app-icon.png" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
+</head>
+<body>
+  <div id="app">
+    <!-- ================= 首页 ================= -->
+    <section id="screen-home" class="screen active">
+      <div class="home-container">
+        <header class="home-header">
+          <div class="home-badge">✨ 专属定制 · 无广告 · 超大字横屏护眼版</div>
+          <h1 class="home-title">妈妈的纸牌时光</h1>
+          <div class="greeting-card" id="greeting-card">
+            <span class="greeting-icon">🌸</span>
+            <p id="mom-greeting-text">祝亲爱的妈妈天天开心，笑口常开，越玩越年轻！</p>
+            <button class="btn-icon-mini" id="btn-edit-greeting" title="修改祝福语" aria-label="修改祝福语">✏️</button>
+          </div>
+        </header>
+
+        <main class="game-choices">
+          <button class="game-choice-card choice-spider" id="btn-enter-spider">
+            <div class="choice-visual">
+              <div class="mini-fan">
+                <span class="mini-card black">K♠</span>
+                <span class="mini-card red">Q♥</span>
+                <span class="mini-card black">J♠</span>
+              </div>
+            </div>
+            <div class="choice-info">
+              <h2>蜘蛛纸牌</h2>
+              <p class="choice-desc">超大字牌面 · 一键横屏放大<br />单/双/四花色 · 点一下自动移牌</p>
+              <span class="choice-cta">开始玩蜘蛛纸牌 →</span>
+            </div>
+          </button>
+
+          <button class="game-choice-card choice-tractor" id="btn-enter-tractor">
+            <div class="choice-visual">
+              <div class="mini-fan">
+                <span class="mini-card joker-big">大王</span>
+                <span class="mini-card red">2♥</span>
+                <span class="mini-card red">2♥</span>
+              </div>
+            </div>
+            <div class="choice-info">
+              <h2>拖拉机（80分升级）</h2>
+              <p class="choice-desc">四人两副牌 · 配3个贴心电脑<br />亮主扣底 · 对子连对拖拉机</p>
+              <span class="choice-cta">开始玩拖拉机 →</span>
+            </div>
+          </button>
+        </main>
+
+        <footer class="home-footer">
+          <div class="quick-toggles">
+            <button class="pill-toggle pill-landscape-cta" id="home-toggle-landscape">
+              🔄 切换横屏大字模式
+            </button>
+            <button class="pill-toggle" id="home-toggle-fullscreen">
+              ⛶ 全屏隐藏地址栏
+            </button>
+            <button class="pill-toggle" id="home-toggle-fourcolor" data-active="false">
+              🎨 四色区分花色：<span class="state-txt">关</span>
+            </button>
+            <button class="pill-toggle" id="home-toggle-music" data-active="true">
+              🎵 背景古筝：<span class="state-txt">开</span>
+            </button>
+            <button class="pill-toggle" id="home-toggle-voice" data-active="true">
+              🗣️ 语音播报：<span class="state-txt">开</span>
+            </button>
+            <button class="pill-toggle" id="btn-show-install">
+              📱 安装到桌面
+            </button>
+          </div>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ================= 蜘蛛纸牌 ================= -->
+    <section id="screen-spider" class="screen">
+      <header class="top-bar compact-bar">
+        <div class="top-left">
+          <button class="btn-nav" id="spider-btn-home" title="返回主页">🏠<span class="hide-xs"> 主页</span></button>
+          <div class="mode-pills" id="spider-difficulty-pills">
+            <button class="mode-pill active" data-suits="1">单<span class="hide-sm">花色</span></button>
+            <button class="mode-pill" data-suits="2">双<span class="hide-sm">花色</span></button>
+            <button class="mode-pill" data-suits="4">四<span class="hide-sm">花色</span></button>
+          </div>
+          <div class="stat-chip">收<strong id="spider-completed-count">0</strong>/8</div>
+          <div class="stat-chip hide-sm">步<strong id="spider-moves">0</strong></div>
+          <div class="stat-chip hide-md">分<strong id="spider-score">500</strong></div>
+        </div>
+
+        <div class="top-actions">
+          <button class="btn-action" id="spider-btn-fullscreen" title="全屏隐藏地址栏">⛶</button>
+          <button class="btn-action btn-landscape" id="spider-btn-landscape" title="切换横屏放大">🔄 横屏</button>
+          <button class="btn-action btn-hint" id="spider-btn-hint">💡<span class="hide-xs"> 提示</span></button>
+          <button class="btn-action btn-undo" id="spider-btn-undo">↩️<span class="hide-xs"> 悔牌</span></button>
+          <button class="btn-action btn-new" id="spider-btn-new">🔄<span class="hide-xs"> 新局</span></button>
+          <button class="btn-action btn-icon-only" id="spider-btn-audio" title="声音与显示设置">⚙️</button>
+          <button class="btn-action btn-icon-only hide-xs" id="spider-btn-help" title="玩法说明">❓</button>
+        </div>
+      </header>
+
+      <div class="spider-table-wrap">
+        <div class="spider-tableau" id="spider-tableau"></div>
+
+        <div class="spider-bottom-bar">
+          <div class="spider-foundations" id="spider-foundations" aria-label="已收齐的牌"></div>
+          <div class="spider-tip-banner" id="spider-tip-banner">
+            轻点牌面即可移牌 · 手机建议点右上角“🔄横屏”字大一倍！
+          </div>
+          <button class="spider-stock-btn" id="spider-stock-btn" title="发一轮新牌">
+            <div class="stock-pile" id="spider-stock-pile"></div>
+            <div class="stock-label">发牌<span class="stock-sub">（剩<span id="spider-deals-left">5</span>轮）</span></div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 拖拉机（80分升级） ================= -->
+    <section id="screen-tractor" class="screen">
+      <header class="top-bar compact-bar tractor-top-bar">
+        <div class="top-left">
+          <button class="btn-nav" id="tractor-btn-home" title="返回主页">🏠<span class="hide-xs"> 主页</span></button>
+          <div class="tractor-info-strip">
+            <span class="info-pill gold">打<strong id="tractor-level">2</strong></span>
+            <span class="info-pill trump" id="tractor-trump-pill">主：待定</span>
+            <span class="info-pill dealer hide-xs" id="tractor-dealer-pill">庄：待定</span>
+            <span class="info-pill score">分<strong id="tractor-points">0</strong>/80</span>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="btn-action" id="tractor-btn-fullscreen" title="全屏隐藏地址栏">⛶</button>
+          <button class="btn-action btn-landscape" id="tractor-btn-landscape" title="切换横屏放大">🔄 横屏</button>
+          <button class="btn-action" id="tractor-btn-last">👁️<span class="hide-sm"> 上轮</span></button>
+          <button class="btn-action hide-xs" id="tractor-btn-bottom">📦<span class="hide-sm"> 底牌</span></button>
+          <button class="btn-action btn-undo" id="tractor-btn-undo">↩️<span class="hide-xs"> 悔牌</span></button>
+          <button class="btn-action btn-new hide-xs" id="tractor-btn-new">🔄<span class="hide-sm"> 新局</span></button>
+          <button class="btn-action btn-icon-only" id="tractor-btn-audio" title="声音与显示设置">⚙️</button>
+          <button class="btn-action btn-icon-only hide-xs" id="tractor-btn-help" title="玩法说明">❓</button>
+        </div>
+      </header>
+
+      <div class="tractor-arena">
+        <!-- 北家（对家/队友） -->
+        <div class="seat seat-north" id="seat-north">
+          <div class="player-seat-header">
+            <div class="player-badge teammate">
+              <span class="avatar">👴</span>
+              <div class="player-meta">
+                <div class="player-name">对家 <span class="role-tag">队友</span></div>
+                <div class="player-cards-left">剩 <span id="cards-left-2">25</span> 张</div>
+              </div>
+            </div>
+            <div class="ai-card-stack" aria-hidden="true">
+              <div class="ai-card-back"></div>
+              <span class="ai-card-num" id="stack-num-2">25</span>
+            </div>
+          </div>
+          <div class="trick-slot" id="trick-slot-2"></div>
+        </div>
+
+        <!-- 中间区域：西家 + 桌面中央 + 东家 -->
+        <div class="tractor-middle">
+          <div class="seat seat-west" id="seat-west">
+            <div class="player-seat-header">
+              <div class="player-badge opponent">
+                <span class="avatar">👩</span>
+                <div class="player-meta">
+                  <div class="player-name">西家 <span class="role-tag opp">对手</span></div>
+                  <div class="player-cards-left">剩 <span id="cards-left-1">25</span> 张</div>
+                </div>
+              </div>
+              <div class="ai-card-stack" aria-hidden="true">
+                <div class="ai-card-back"></div>
+                <span class="ai-card-num" id="stack-num-1">25</span>
+              </div>
+            </div>
+            <div class="trick-slot" id="trick-slot-1"></div>
+          </div>
+
+          <div class="tractor-center-stage">
+            <div class="phase-banner" id="tractor-phase-banner">准备发牌中...</div>
+            <!-- 南家出牌展示区 -->
+            <div class="trick-slot trick-slot-south" id="trick-slot-0"></div>
+          </div>
+
+          <div class="seat seat-east" id="seat-east">
+            <div class="trick-slot" id="trick-slot-3"></div>
+            <div class="player-seat-header">
+              <div class="ai-card-stack" aria-hidden="true">
+                <div class="ai-card-back"></div>
+                <span class="ai-card-num" id="stack-num-3">25</span>
+              </div>
+              <div class="player-badge opponent">
+                <span class="avatar">👨</span>
+                <div class="player-meta">
+                  <div class="player-name">东家 <span class="role-tag opp">对手</span></div>
+                  <div class="player-cards-left">剩 <span id="cards-left-3">25</span> 张</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 亮主悬浮面板（不挤压西家与东家） -->
+        <div class="bid-panel hidden" id="tractor-bid-panel">
+          <div class="bid-title" id="tractor-bid-title">有级牌可以亮主啦！</div>
+          <div class="bid-buttons" id="tractor-bid-buttons"></div>
+          <button class="btn-secondary-large" id="tractor-btn-pass-bid">暂不亮主，继续</button>
+        </div>
+
+        <!-- 南家（妈妈）操作栏 + 手牌区 -->
+        <div class="tractor-south-area">
+          <div class="tractor-controls" id="tractor-controls">
+            <button class="btn-play-secondary" id="tractor-btn-hint">💡 提示</button>
+            <button class="btn-play-secondary" id="tractor-btn-clear">重选</button>
+            <button class="btn-play-primary" id="tractor-btn-play" disabled>出 牌</button>
+            <button class="btn-play-secondary hidden" id="tractor-btn-auto-bury">✨ 帮选底</button>
+            <button class="btn-play-primary hidden" id="tractor-btn-confirm-bury" disabled>扣底 (0/8)</button>
+          </div>
+          <div class="mom-hand-container" id="tractor-mom-hand" aria-label="妈妈的手牌"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 通用弹窗（放在 #app 内部，横屏旋转时自动跟着横过来） -->
+    <div class="modal-backdrop hidden" id="modal-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h3 id="modal-title">提示</h3>
+          <button class="modal-close" id="modal-close-btn" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-footer" id="modal-footer"></div>
+      </div>
+    </div>
+
+    <!-- 轻量漂浮提示 -->
+    <div class="toast hidden" id="toast"></div>
+
+    <!-- 胜利彩带层 -->
+    <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
+  </div>
+
+  <script type="module" src="./js/app.js?v=4"></script>
+</body>
+</html>
