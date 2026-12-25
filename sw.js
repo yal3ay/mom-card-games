@@ -1,19 +1,19 @@
-const CACHE_NAME = 'mom-cards-v8';
+const CACHE_NAME = 'mom-tractor-v10';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=8',
+  './styles.css?v=10',
   './manifest.json',
-  './js/audio.js?v=6',
+  './js/audio.js?v=9',
   './js/cards.js?v=2',
   './js/stats.js?v=8',
-  './js/spider.js?v=8',
-  './js/tractor.js?v=8',
-  './js/app.js?v=8',
+  './js/tractor.js?v=10',
+  './js/app.js?v=10',
   './assets/card-back.jpg',
   './assets/app-icon.png',
   './assets/app-icon-192.png',
-  './assets/home-bg.jpg'
+  './assets/home-bg.jpg',
+  './assets/table-felt.jpg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,7 +32,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 网络优先，有网始终拿最新改版，没网自动走本地缓存
 self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)

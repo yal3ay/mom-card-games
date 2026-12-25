@@ -4,7 +4,7 @@
  * 逆时针出牌顺序：0 -> 3 -> 2 -> 1 -> 0
  */
 
-import { audio } from './audio.js?v=6';
+import { audio } from './audio.js?v=9';
 import { createCardElement, cardPointValue, SUIT_INFO, RANK_LABELS } from './cards.js?v=2';
 import { careerStats } from './stats.js?v=8';
 
@@ -141,7 +141,8 @@ export class TractorGame {
       });
     });
 
-    document.getElementById('tractor-btn-help').addEventListener('click', () => {
+    const helpBtn = document.getElementById('tractor-btn-help');
+    if (helpBtn) helpBtn.addEventListener('click', () => {
       this.ui.showModal({
         title: '拖拉机（80分升级）怎么玩',
         html: `
@@ -897,10 +898,12 @@ export class TractorGame {
       if (analysis.type === 'tractor') {
         audio.playChime();
         audio.speak(`${SEAT_NAMES[seat]}出拖拉机！`);
+        this.showCallout('🚜 拖拉机！');
       } else if (analysis.type === 'pair') {
         audio.speak(`${SEAT_NAMES[seat]}出对子`);
       } else if (analysis.type === 'throw') {
         audio.speak(`${SEAT_NAMES[seat]}甩牌`);
+        this.showCallout('✨ 甩 牌！');
       }
     } else {
       const lead = this.currentTrick[0].analysis;
@@ -908,6 +911,7 @@ export class TractorGame {
       if (newBest.seat === seat && prevBest && lead.suit !== 'TRUMP' && analysis.suit === 'TRUMP') {
         audio.playChime();
         audio.speak(`${SEAT_NAMES[seat]}主牌杀！`);
+        this.showCallout('⚔️ 主牌杀！');
       }
     }
 
@@ -927,6 +931,7 @@ export class TractorGame {
     if (!this.isDealerTeam(winner) && trickPoints > 0) {
       this.defenderPoints += trickPoints;
       audio.playChime();
+      this.showCallout(`+${trickPoints} 分！`, true);
       this.ui.showToast(`${SEAT_NAMES[winner]}赢下本轮，闲家拿到 ${trickPoints} 分！`);
     } else if (trickPoints > 0) {
       this.ui.showToast(`${SEAT_NAMES[winner]}保住了本轮 ${trickPoints} 分！`);
@@ -1349,11 +1354,26 @@ export class TractorGame {
     });
   }
 
+  showCallout(text, isPoints = false) {
+    const el = document.getElementById('tractor-fx-callout');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'fx-callout' + (isPoints ? ' fx-points' : '');
+    // 重新触发动画
+    void el.offsetWidth;
+    clearTimeout(this._fxTimer);
+    this._fxTimer = setTimeout(() => el.classList.add('hidden'), 1250);
+  }
+
   /* ================== 界面渲染 ================== */
 
   renderAll() {
     this.dom.level.textContent = RANK_LABELS[this.level];
     this.dom.points.textContent = String(this.defenderPoints);
+    const scoreFill = document.getElementById('tractor-score-fill');
+    if (scoreFill) {
+      scoreFill.style.width = `${Math.min(100, Math.round((this.defenderPoints / 80) * 100))}%`;
+    }
 
     if (this.bidderSeat === null) {
       this.dom.trumpPill.textContent = '主:待定';
@@ -1387,7 +1407,7 @@ export class TractorGame {
         if (stackNum.parentElement) stackNum.parentElement.style.opacity = cnt > 0 ? '1' : '0.25';
       }
       const seatBox = document.getElementById(seat === 1 ? 'seat-west' : seat === 2 ? 'seat-north' : 'seat-east');
-      const badge = seatBox?.querySelector('.player-badge');
+      const badge = seatBox?.querySelector('.player-frame') || seatBox?.querySelector('.player-badge');
       if (badge) badge.classList.toggle('active-turn', this.phase === 'playing' && this.currentTurn === seat);
     });
 
@@ -1446,17 +1466,14 @@ export class TractorGame {
       this.dom.btnPlay.disabled = !isMomTurn || this.selectedIds.size === 0;
     }
 
-    // 渲染妈妈手牌：横屏/iPad 优先单排宽阔扇形（为西/东/对家腾出巨大桌面空间），竖屏窄屏自动两排，动态算重叠保证每张左上角点数+花色清晰露出！
+    // 纯竖屏超大双排手牌排布（超过 13 张分上下两排，每张牌宽 68~82px 超大清晰！）
     const hand = this.hands[0];
     this.dom.momHand.innerHTML = '';
 
     const appEl = document.getElementById('app');
-    const effW = Math.max(320, (appEl?.clientWidth || window.innerWidth) - 28);
-    const isShortLandscape = (appEl?.clientHeight || window.innerHeight) < 520;
-    const cardW = effW <= 500 ? 62 : isShortLandscape ? 64 : 72;
-
-    // 宽屏时最多 25 张都稳稳一排放下（扣底 33 张时自动分两排）；竖屏超过 13 张分两排
-    const maxSingleRow = effW <= 540 ? 13 : 26;
+    const effW = Math.max(320, (appEl?.clientWidth || window.innerWidth) - 24);
+    const cardW = effW >= 520 ? 82 : 68;
+    const maxSingleRow = 13;
     const rows = [];
     if (hand.length > maxSingleRow) {
       const splitAt = Math.ceil(hand.length / 2);

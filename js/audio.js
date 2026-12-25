@@ -414,6 +414,13 @@ class AudioEngine {
 
   speak(text) {
     if (!this.prefs.voice) return;
+    // 在原生安卓 App 里直接调用系统中文语音播报（更清晰稳定！）
+    if (typeof window !== 'undefined' && window.AndroidVoice && typeof window.AndroidVoice.speak === 'function') {
+      try {
+        window.AndroidVoice.speak(text);
+        return;
+      } catch (_) {}
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
