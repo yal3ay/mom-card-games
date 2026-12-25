@@ -1,14 +1,15 @@
-const CACHE_NAME = 'mom-cards-v5';
+const CACHE_NAME = 'mom-cards-v8';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4',
+  './styles.css?v=8',
   './manifest.json',
-  './js/audio.js?v=4',
+  './js/audio.js?v=6',
   './js/cards.js?v=2',
-  './js/spider.js?v=4',
-  './js/tractor.js?v=4',
-  './js/app.js?v=5',
+  './js/stats.js?v=8',
+  './js/spider.js?v=8',
+  './js/tractor.js?v=8',
+  './js/app.js?v=8',
   './assets/card-back.jpg',
   './assets/app-icon.png',
   './assets/app-icon-192.png',

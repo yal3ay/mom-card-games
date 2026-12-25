@@ -2,9 +2,10 @@
  * 应用主控：首页导航、一键横屏大字模式、四色区分、祝福语编辑、设置面板与离线 PWA
  */
 
-import { audio } from './audio.js?v=5';
-import { SpiderGame } from './spider.js?v=5';
-import { TractorGame } from './tractor.js?v=5';
+import { audio } from './audio.js?v=6';
+import { SpiderGame } from './spider.js?v=8';
+import { TractorGame } from './tractor.js?v=8';
+import { careerStats, MEDALS } from './stats.js?v=8';
 
 const GREETING_KEY = 'mom_cards_greeting_v1';
 const DISPLAY_KEY = 'mom_cards_display_v2';
@@ -37,6 +38,8 @@ class AppController {
     });
 
     this.initGreeting();
+    this.updateCareerUI();
+    this.initRewardsAndCheckIn();
     this.initDisplayAndAudioToggles();
     this.initNavigation();
     this.initModals();
@@ -176,6 +179,127 @@ class AppController {
     }
   }
 
+  updateCareerUI() {
+    const titleEl = document.getElementById('career-title');
+    const ptsEl = document.getElementById('career-points');
+    const flEl = document.getElementById('career-flowers');
+    const winsEl = document.getElementById('career-wins');
+    const lossesEl = document.getElementById('career-losses');
+    const streakEl = document.getElementById('career-streak');
+    if (titleEl) titleEl.textContent = careerStats.getTitle();
+    if (ptsEl) ptsEl.textContent = String(careerStats.data.totalPoints);
+    if (flEl) flEl.textContent = String(careerStats.data.flowers);
+    if (winsEl) winsEl.textContent = String(careerStats.data.totalWins);
+    if (lossesEl) lossesEl.textContent = String(careerStats.data.totalLosses);
+    if (streakEl) streakEl.textContent = String(careerStats.data.winStreak);
+  }
+
+  initRewardsAndCheckIn() {
+    document.getElementById('home-career-strip')?.addEventListener('click', () => this.showRewardsModal());
+
+    // 每天第一次打开弹出暖心签到奖励
+    if (careerStats.canCheckInToday()) {
+      setTimeout(() => {
+        if (!this.screens.home.classList.contains('active')) return;
+        this.showModal({
+          title: '🌸 妈妈每日开心签到！',
+          html: `
+            <p style="font-size:20px;text-align:center;margin:6px 0;">
+              欢迎妈妈今天来玩纸牌！<br/>
+              点下面按钮领取今日专属好礼：
+            </p>
+            <div class="reward-box win">
+              🎁 <strong>+${50 + Math.min(50, careerStats.data.checkInDays * 10)} 荣誉积分</strong> · 🌺 <strong>+2 朵小红花</strong><br/>
+              已累计开心打卡 <strong>${careerStats.data.checkInDays + 1}</strong> 天！
+            </div>
+          `,
+          buttons: [
+            {
+              label: '🎉 开心领取奖励！',
+              primary: true,
+              onClick: () => {
+                const res = careerStats.doDailyCheckIn();
+                this.updateCareerUI();
+                try {
+                  audio.unlockAndStartMusic();
+                  audio.playChime();
+                  audio.speak('签到成功！送给妈妈小红花和积分，祝妈妈天天开心！');
+                  this.launchConfetti();
+                } catch (_) {}
+                if (res) {
+                  this.showToast(`🎉 签到成功！获得 +${res.bonusPts} 积分和 ${res.bonusFlowers} 朵小红花！`);
+                }
+              }
+            }
+          ]
+        });
+      }, 500);
+    }
+  }
+
+  announceRewardExtras(res) {
+    if (!res) return;
+    if (res.questRewards?.length) {
+      this.showToast(`🎯 完成今日任务：${res.questRewards[0]}`);
+      try { audio.playChime(); } catch (_) {}
+    }
+    if (res.newMedals?.length) {
+      const m = res.newMedals[0];
+      setTimeout(() => {
+        this.showToast(`🏅 恭喜解锁新勋章：${m.icon} ${m.name}（+2朵小红花）！`);
+        try { audio.speak(`恭喜妈妈解锁新勋章，${m.name}！`); } catch (_) {}
+      }, 1500);
+    }
+    this.updateCareerUI();
+  }
+
+  showRewardsModal() {
+    const next = careerStats.getNextTitleInfo();
+    const quests = careerStats.getDailyQuests();
+    const pct = next.nextName ? Math.min(100, Math.round((careerStats.data.totalPoints / next.target) * 100)) : 100;
+
+    const questsHtml = quests
+      .map(
+        (q) => `
+        <div class="quest-row ${q.done ? 'done' : ''}">
+          <div class="quest-title">${q.done ? '✅' : '🎯'} ${q.title}</div>
+          <div class="quest-reward">${q.done ? '已领取' : `+${q.pts}分 · 🌺×${q.flowers} (${q.current}/${q.target})`}</div>
+        </div>`
+      )
+      .join('');
+
+    const medalsHtml = MEDALS.map((m) => {
+      const unlocked = careerStats.data.unlockedMedals.includes(m.id);
+      return `
+        <div class="medal-card ${unlocked ? 'unlocked' : 'locked'}">
+          <div class="medal-icon">${m.icon}</div>
+          <div class="medal-name">${m.name}</div>
+          <div class="medal-desc">${unlocked ? '已点亮 ✨' : m.desc}</div>
+        </div>`;
+    }).join('');
+
+    this.showModal({
+      title: '🏅 妈妈的荣誉奖章与今日任务',
+      html: `
+        <div class="reward-box win" style="margin-top:0;">
+          <div style="font-size:21px;font-weight:900;">${careerStats.getTitle()}</div>
+          <div>总积分 <strong>${careerStats.data.totalPoints}</strong> · 🌺 小红花 <strong>${careerStats.data.flowers}</strong> 朵 · 最高连胜 <strong>${careerStats.data.bestStreak}</strong> 局</div>
+          ${
+            next.nextName
+              ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+                 <div style="font-size:14px;margin-top:4px;">再攒 <strong>${next.need}</strong> 分即可晋升「${next.nextName}」！</div>`
+              : `<div style="font-size:15px;margin-top:4px;">👑 已达到最高荣誉称号，妈妈太牛啦！</div>`
+          }
+        </div>
+        <h4 style="margin:12px 0 6px;color:#f6d36b;">📋 今日小目标（完成自动发奖）</h4>
+        <div class="quest-list">${questsHtml}</div>
+        <h4 style="margin:12px 0 6px;color:#f6d36b;">🎖️ 荣誉勋章墙（${careerStats.data.unlockedMedals.length}/${MEDALS.length}）</h4>
+        <div class="medal-grid">${medalsHtml}</div>
+      `,
+      buttons: [{ label: '继续赢大奖 ▶', primary: true }]
+    });
+  }
+
   initGreeting() {
     const el = document.getElementById('mom-greeting-text');
     const saved = localStorage.getItem(GREETING_KEY);
@@ -230,8 +354,18 @@ class AppController {
         const sp = fcBtn.querySelector('.state-txt');
         if (sp) sp.textContent = this.displayPrefs.fourColor ? '开' : '关';
       }
+      const styleBtn = document.getElementById('home-cycle-music-style');
+      if (styleBtn) {
+        styleBtn.textContent = `${audio.getStyleLabel()}（点换曲风）`;
+      }
       this.syncLandscapeButtons();
     };
+
+    document.getElementById('home-cycle-music-style')?.addEventListener('click', () => {
+      const next = audio.cycleMusicStyle();
+      syncButtons();
+      this.showToast(`已切换背景音乐：${next.label}`);
+    });
 
     map.forEach(({ id, key }) => {
       const btn = document.getElementById(id);
@@ -287,8 +421,15 @@ class AppController {
         () => this.toggleFourColor()
       );
       makeBtn(
-        () => `🎵 轻柔古筝背景乐：${audio.prefs.music ? '已开启 ✅' : '已关闭 🔇'}`,
+        () => `🎵 背景音乐开关：${audio.prefs.music ? '已开启 ✅' : '已关闭 🔇'}`,
         () => audio.toggle('music')
+      );
+      makeBtn(
+        () => `🎶 切换音乐风格：${audio.getStyleLabel()}（点换下一首）`,
+        () => {
+          const next = audio.cycleMusicStyle();
+          this.showToast(`已切换：${next.label}`);
+        }
       );
       makeBtn(
         () => `🗣️ 温柔中文语音播报：${audio.prefs.voice ? '已开启 ✅' : '已关闭 🔇'}`,
@@ -387,15 +528,21 @@ class AppController {
   }
 
   initModals() {
+    this.modalDismissible = true;
     const backdrop = document.getElementById('modal-backdrop');
-    document.getElementById('modal-close-btn').addEventListener('click', () => this.closeModal());
+    document.getElementById('modal-close-btn').addEventListener('click', () => {
+      if (this.modalDismissible) this.closeModal();
+    });
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) this.closeModal();
+      if (e.target === backdrop && this.modalDismissible) this.closeModal();
     });
   }
 
-  showModal({ title, html, node, buttons = [] }) {
+  showModal({ title, html, node, buttons = [], dismissible = true }) {
+    this.modalDismissible = dismissible;
     const backdrop = document.getElementById('modal-backdrop');
+    const closeBtn = document.getElementById('modal-close-btn');
+    if (closeBtn) closeBtn.classList.toggle('hidden', !dismissible);
     document.getElementById('modal-title').textContent = title || '提示';
     const body = document.getElementById('modal-body');
     body.innerHTML = '';
@@ -404,6 +551,7 @@ class AppController {
 
     const footer = document.getElementById('modal-footer');
     footer.innerHTML = '';
+    footer.classList.toggle('modal-footer-big', !dismissible);
     buttons.forEach((b) => {
       const btn = document.createElement('button');
       btn.className = b.primary ? 'btn-play-primary' : 'btn-play-secondary';

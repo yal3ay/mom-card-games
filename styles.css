@@ -179,6 +179,132 @@ body.four-color-mode .playing-card.suit-diamond {
   color: #fff;
 }
 
+.career-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1.5px solid rgba(246, 211, 107, 0.6);
+  font-size: 15px;
+  color: #fff5db;
+  cursor: pointer;
+}
+
+.career-more {
+  color: #ffe285;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f6d36b 0%, #ff9f1c 100%);
+  border-radius: 999px;
+}
+
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 15px;
+}
+
+.quest-row.done {
+  border-color: #7ee3a8;
+  background: rgba(38, 161, 92, 0.2);
+}
+
+.quest-reward {
+  color: #ffd86b;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.medal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.medal-card {
+  padding: 8px 4px;
+  border-radius: 10px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.medal-card.unlocked {
+  background: rgba(246, 211, 107, 0.18);
+  border-color: var(--gold);
+}
+
+.medal-card.locked {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+
+.medal-icon { font-size: 24px; line-height: 1.2; }
+.medal-name { font-size: 13px; font-weight: 800; color: #fff6dc; margin-top: 2px; }
+.medal-desc { font-size: 11px; color: #dfd2b5; margin-top: 2px; }
+
+.career-badge {
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.career-item strong {
+  color: #ffe285;
+  font-size: 17px;
+}
+
+.reward-box {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 16px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.reward-box.win {
+  background: rgba(246, 211, 107, 0.18);
+  border: 1.5px solid var(--gold);
+  color: #fff7dd;
+}
+
+.reward-box.encourage {
+  background: rgba(126, 227, 168, 0.14);
+  border: 1.5px solid rgba(126, 227, 168, 0.55);
+  color: #ecfff4;
+}
+
 .game-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1113,12 +1239,40 @@ body.force-landscape .btn-landscape {
 .modal-body li { margin-bottom: 6px; }
 
 .modal-footer {
-  padding: 10px 18px 14px;
+  padding: 12px 18px 16px;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
   border-top: 1px solid rgba(246, 211, 107, 0.25);
   flex-wrap: wrap;
+}
+
+.modal-footer.modal-footer-big {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.modal-footer.modal-footer-big .btn-play-primary {
+  width: 100%;
+  height: 58px !important;
+  font-size: 23px !important;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(246, 211, 107, 0.4);
+}
+
+.modal-footer.modal-footer-big .btn-play-secondary {
+  width: 100%;
+  height: 40px !important;
+  font-size: 16px !important;
+  opacity: 0.85;
+}
+
+#tractor-btn-next-round {
+  min-width: 240px;
+  height: 52px !important;
+  font-size: 21px !important;
+  padding: 0 24px !important;
 }
 
 .greeting-input {

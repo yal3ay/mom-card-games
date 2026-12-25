@@ -4,8 +4,9 @@
  * 逆时针出牌顺序：0 -> 3 -> 2 -> 1 -> 0
  */
 
-import { audio } from './audio.js?v=2';
+import { audio } from './audio.js?v=6';
 import { createCardElement, cardPointValue, SUIT_INFO, RANK_LABELS } from './cards.js?v=2';
+import { careerStats } from './stats.js?v=8';
 
 const SEAT_NAMES = ['妈妈', '西家', '对家', '东家'];
 const SUITS = ['spade', 'heart', 'club', 'diamond'];
@@ -57,7 +58,8 @@ export class TractorGame {
       btnClear: document.getElementById('tractor-btn-clear'),
       btnPlay: document.getElementById('tractor-btn-play'),
       btnAutoBury: document.getElementById('tractor-btn-auto-bury'),
-      btnConfirmBury: document.getElementById('tractor-btn-confirm-bury')
+      btnConfirmBury: document.getElementById('tractor-btn-confirm-bury'),
+      btnNextRound: document.getElementById('tractor-btn-next-round')
     };
 
     this.loadProgress();
@@ -70,6 +72,9 @@ export class TractorGame {
       if (saved) {
         this.momTeamLevel = saved.momTeamLevel || 2;
         this.oppTeamLevel = saved.oppTeamLevel || 2;
+        if (saved.dealerSeat === 0 || saved.dealerSeat === 1 || saved.dealerSeat === 2 || saved.dealerSeat === 3) {
+          this.dealerSeat = saved.dealerSeat;
+        }
       }
     } catch (_) {}
   }
@@ -80,7 +85,8 @@ export class TractorGame {
         SAVE_KEY,
         JSON.stringify({
           momTeamLevel: this.momTeamLevel,
-          oppTeamLevel: this.oppTeamLevel
+          oppTeamLevel: this.oppTeamLevel,
+          dealerSeat: this.dealerSeat
         })
       );
     } catch (_) {}
@@ -108,6 +114,7 @@ export class TractorGame {
     this.dom.btnPlay.addEventListener('click', () => this.handleMomPlay());
     this.dom.btnAutoBury.addEventListener('click', () => this.autoSelectBuryForMom());
     this.dom.btnConfirmBury.addEventListener('click', () => this.confirmMomBury());
+    this.dom.btnNextRound?.addEventListener('click', () => this.startNewRound());
 
     document.getElementById('tractor-btn-last').addEventListener('click', () => this.showLastTrickModal());
     document.getElementById('tractor-btn-bottom').addEventListener('click', () => this.showBottomModal());
@@ -563,6 +570,7 @@ export class TractorGame {
     }
     audio.playDeal();
     audio.speak(`新一局开始，本局打${RANK_LABELS[this.level]}，请看牌亮主`);
+    this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
 
     // 先看电脑是否有强亮主，确定后再按主花色排序，保证所有主牌立刻整齐排在最左边！
     this.aiConsiderBid();
@@ -926,8 +934,8 @@ export class TractorGame {
 
     this.lastTrick = this.currentTrick.map((e) => ({ seat: e.seat, cards: [...e.cards] }));
 
-    // 检查是否打完所有手牌
-    if (this.hands[0].length === 0) {
+    // 检查是否打完所有手牌（兜底检查全员手牌）
+    if (this.hands[0].length === 0 || this.hands.every((h) => h.length === 0)) {
       this.finishRound(winner, winnerEntry.analysis);
       return;
     }
@@ -941,7 +949,11 @@ export class TractorGame {
   }
 
   finishRound(lastWinner, lastWinAnalysis) {
+    this.clearTimers();
     this.phase = 'roundEnd';
+    const prevMomLevel = this.momTeamLevel;
+    const prevOppLevel = this.oppTeamLevel;
+
     let bottomPoints = this.bottomCards.reduce((s, c) => s + cardPointValue(c), 0);
     let bottomBonus = 0;
     let multiplier = 1;
@@ -958,68 +970,116 @@ export class TractorGame {
     const dealerIsMomTeam = this.isMomTeam(this.dealerSeat);
     let headline = '';
     let detail = '';
+    let levelDiffHtml = '';
     let momTeamWonRound = false;
+    let momChampion = false;
+    let levelsUp = 0;
 
     if (pts >= 80) {
       // 闲家上台
       const up = pts >= 200 ? 3 : pts >= 160 ? 2 : pts >= 120 ? 1 : 0;
+      levelsUp = up;
       momTeamWonRound = !dealerIsMomTeam;
       if (momTeamWonRound) {
-        this.momTeamLevel = Math.min(14, this.momTeamLevel + up);
+        if (this.momTeamLevel === 14 && up > 0) {
+          momChampion = true;
+          this.momTeamLevel = 2;
+          this.oppTeamLevel = 2;
+        } else {
+          this.momTeamLevel = Math.min(14, this.momTeamLevel + up);
+        }
         this.dealerSeat = 0;
-        headline = '🎉 妈妈和对家成功上台坐庄！';
-        detail = up > 0 ? `一共抓了 ${pts} 分，直接连升 ${up} 级！` : `一共抓了 ${pts} 分，下局轮到妈妈坐庄！`;
+        headline = momChampion ? '👑 妈妈打过 A 夺得大满贯冠军！' : '🎉 恭喜妈妈和对家上台坐庄！';
+        detail = up > 0 ? `太厉害了！一共抓了 ${pts} 分，直接连升 ${up} 级！` : `稳稳抓满 ${pts} 分，下局轮到妈妈坐庄！`;
+        levelDiffHtml = `妈妈队等级：打 ${RANK_LABELS[prevMomLevel]} ➔ <strong style="color:#ffd86b;">打 ${RANK_LABELS[this.momTeamLevel]}</strong>`;
       } else {
         this.oppTeamLevel = Math.min(14, this.oppTeamLevel + up);
         this.dealerSeat = 1;
-        headline = '对手抓满 80 分上台了';
-        detail = `对手抓了 ${pts} 分${up > 0 ? `并升 ${up} 级` : ''}，没关系，下局咱们抢回来！`;
+        headline = '💪 差一点就守住了，妈妈继续加油！';
+        detail = `对手抓了 ${pts} 分上台了，没关系，咱们下局把庄抢回来！`;
+        levelDiffHtml = `对手队等级：打 ${RANK_LABELS[prevOppLevel]} ➔ 打 ${RANK_LABELS[this.oppTeamLevel]}`;
       }
     } else {
       // 庄家守庄升级
       const up = pts === 0 ? 3 : pts < 40 ? 2 : 1;
+      levelsUp = up;
       momTeamWonRound = dealerIsMomTeam;
       if (momTeamWonRound) {
-        this.momTeamLevel = Math.min(14, this.momTeamLevel + up);
+        if (this.momTeamLevel === 14) {
+          momChampion = true;
+          this.momTeamLevel = 2;
+          this.oppTeamLevel = 2;
+        } else {
+          this.momTeamLevel = Math.min(14, this.momTeamLevel + up);
+        }
         this.dealerSeat = this.dealerSeat === 0 ? 2 : 0;
-        headline = `🎉 恭喜妈妈稳稳守庄，连升 ${up} 级！`;
-        detail = `闲家仅得 ${pts} 分，妈妈队现在升到打 ${RANK_LABELS[this.momTeamLevel]}！`;
+        headline = momChampion ? '👑 妈妈打过 A 夺得大满贯冠军！' : `🎉 恭喜妈妈赢啦！连升 ${up} 级！`;
+        detail = pts === 0 ? '哇塞，大光对手一分没让拿，直接连升 3 级！' : `闲家只拿到 ${pts} 分，妈妈守庄太稳啦！`;
+        levelDiffHtml = `妈妈队等级：打 ${RANK_LABELS[prevMomLevel]} ➔ <strong style="color:#ffd86b;">打 ${RANK_LABELS[this.momTeamLevel]}</strong>`;
       } else {
         this.oppTeamLevel = Math.min(14, this.oppTeamLevel + up);
         this.dealerSeat = this.dealerSeat === 1 ? 3 : 1;
-        headline = `对手守庄成功（升 ${up} 级）`;
-        detail = `咱们这局抓了 ${pts} 分，差一点就满 80 分啦，下局加油！`;
+        headline = '💪 妈妈继续加油，下局一定赢回来！';
+        detail = `咱们这局抓了 ${pts} 分，离 80 分就差一口气啦，下把准行！`;
+        levelDiffHtml = `对手队等级：打 ${RANK_LABELS[prevOppLevel]} ➔ 打 ${RANK_LABELS[this.oppTeamLevel]}`;
       }
     }
+
+    // 记录荣誉积分、小红花、今日任务与勋章
+    if (!dealerIsMomTeam && pts > 0) {
+      careerStats.recordActivityProgress(pts);
+    }
+    const statRes = momTeamWonRound
+      ? careerStats.recordWin('tractor', 100 + levelsUp * 40 + (momChampion ? 300 : 0), momChampion, this.momTeamLevel)
+      : careerStats.recordLoss(25);
+    this.ui.updateCareerUI?.();
+    if (statRes.questRewards?.length || statRes.newMedals?.length) {
+      this.ui.announceRewardExtras?.(statRes);
+    }
+
+    const nextLevelLabel = RANK_LABELS[this.isMomTeam(this.dealerSeat) ? this.momTeamLevel : this.oppTeamLevel];
+    this.dom.phaseBanner.textContent = momTeamWonRound
+      ? `🎉 妈妈赢啦！点下方“下一局”继续打 ${nextLevelLabel}！`
+      : `💪 这局打完啦！点下方“下一局”继续打 ${nextLevelLabel}！`;
 
     this.saveProgress();
     this.renderAll();
 
-    if (momTeamWonRound) {
-      audio.playWin();
-      audio.speak('恭喜妈妈赢下这局拖拉机！');
-      this.ui.launchConfetti();
-    } else {
-      audio.playChime();
-      audio.speak('这局打完啦，再来一局吧');
-    }
+    // 音效、语音和全屏礼花全部安全包裹，绝不影响弹窗显示
+    try {
+      if (momTeamWonRound) {
+        audio.playWin();
+        const streakSay = statRes.streak >= 2 ? `已经${statRes.streak}连胜了，` : '';
+        audio.speak(`恭喜妈妈赢啦！${streakSay}下局打${nextLevelLabel}，真棒！`);
+        this.ui.launchConfetti();
+      } else {
+        audio.playChime();
+        audio.speak('没关系，妈妈继续加油，下一局咱们赢回来！');
+      }
+    } catch (_) {}
 
     const bottomNote =
       bottomBonus > 0
-        ? `<p style="color:#ffd86b;">🔥 闲家成功抠底！底牌 ${bottomPoints} 分 × ${multiplier} 倍 = <strong>+${bottomBonus} 分</strong></p>`
-        : `<p>底牌包含 ${bottomPoints} 分（未被抠底）</p>`;
+        ? `<p style="color:#ffd86b;margin:6px 0;">🔥 闲家成功抠底！底牌 ${bottomPoints} 分 × ${multiplier} 倍 = <strong>+${bottomBonus} 分</strong></p>`
+        : `<p style="margin:6px 0;opacity:0.9;">底牌含 ${bottomPoints} 分（未被抠底）</p>`;
+
+    const scoreNote = momTeamWonRound
+      ? `<div class="reward-box win">🏆 奖励 <strong>+${statRes.earned} 积分</strong> · 🌺 <strong>+${statRes.flowersEarned} 朵小红花</strong>${statRes.streak >= 2 ? ` · 🔥 <strong>${statRes.streak} 连胜！</strong>` : ''}<br/>当前称号：<strong>${statRes.title}</strong>（总积分 ${statRes.totalPoints}）</div>`
+      : `<div class="reward-box encourage">🌺 送给妈妈鼓励奖：<strong>+${statRes.earned} 积分 · +1 朵小红花</strong><br/>总积分 ${statRes.totalPoints} · 当前战绩 <strong>${careerStats.data.totalWins} 胜 ${careerStats.data.totalLosses} 负</strong>，下把肯定赢！</div>`;
 
     this.ui.showModal({
       title: headline,
+      dismissible: false,
       html: `
-        <p style="font-size:20px;">${detail}</p>
+        <p style="font-size:19px;margin:4px 0 8px;">${detail}</p>
+        <p style="margin:6px 0;">${levelDiffHtml}</p>
         ${bottomNote}
-        <p>闲家本局总得分：<strong>${pts} 分</strong>（满 80 分上台）</p>
-        <p>当前等级：妈妈队打 <strong>${RANK_LABELS[this.momTeamLevel]}</strong> · 对手队打 <strong>${RANK_LABELS[this.oppTeamLevel]}</strong></p>
+        <p style="margin:6px 0;">闲家本局总得分：<strong>${pts} 分</strong>（满 80 分上台）</p>
+        ${scoreNote}
       `,
       buttons: [
         { label: '返回主页', primary: false, onClick: () => this.ui.goHome() },
-        { label: '下一局 ▶', primary: true, onClick: () => this.startNewRound() }
+        { label: `下一局（打 ${nextLevelLabel}）▶`, primary: true, onClick: () => this.startNewRound() }
       ]
     });
   }
@@ -1357,18 +1417,27 @@ export class TractorGame {
 
   renderHandAndControls() {
     const isBurying = this.phase === 'burying' && this.dealerSeat === 0;
+    const isRoundEnd = this.phase === 'roundEnd';
     const isMomTurn = this.phase === 'playing' && this.currentTurn === 0 && this.currentTrick.length < 4;
 
-    // 非妈妈操作回合自动收起按钮栏，绝不遮挡牌桌！
+    // 非妈妈操作回合自动收起按钮栏，绝不遮挡牌桌；结束时显示醒目“下一局”按钮绝不卡局！
     const controlsEl = document.getElementById('tractor-controls');
     if (controlsEl) {
-      controlsEl.classList.toggle('controls-hidden', !isBurying && !isMomTurn);
+      controlsEl.classList.toggle('controls-hidden', !isBurying && !isMomTurn && !isRoundEnd);
     }
 
-    this.dom.btnPlay.classList.toggle('hidden', isBurying);
-    this.dom.btnHint.classList.toggle('hidden', isBurying);
+    this.dom.btnPlay.classList.toggle('hidden', isBurying || isRoundEnd);
+    this.dom.btnHint.classList.toggle('hidden', isBurying || isRoundEnd);
+    this.dom.btnClear.classList.toggle('hidden', isRoundEnd);
     this.dom.btnAutoBury.classList.toggle('hidden', !isBurying);
     this.dom.btnConfirmBury.classList.toggle('hidden', !isBurying);
+    if (this.dom.btnNextRound) {
+      this.dom.btnNextRound.classList.toggle('hidden', !isRoundEnd);
+      if (isRoundEnd) {
+        const nextLvl = RANK_LABELS[this.isMomTeam(this.dealerSeat) ? this.momTeamLevel : this.oppTeamLevel];
+        this.dom.btnNextRound.textContent = `🎉 开始下一局（打 ${nextLvl}）▶`;
+      }
+    }
 
     if (isBurying) {
       this.dom.btnConfirmBury.textContent = `扣底 (${this.selectedIds.size}/8)`;

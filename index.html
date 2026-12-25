@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body>
   <div id="app">
@@ -26,6 +26,14 @@
             <p id="mom-greeting-text">祝亲爱的妈妈天天开心，笑口常开，越玩越年轻！</p>
             <button class="btn-icon-mini" id="btn-edit-greeting" title="修改祝福语" aria-label="修改祝福语">✏️</button>
           </div>
+          <button class="career-strip" id="home-career-strip" title="查看我的勋章与今日任务">
+            <span class="career-badge" id="career-title">🌸 开心新手妈妈</span>
+            <span class="career-item">积分 <strong id="career-points">0</strong></span>
+            <span class="career-item">🌺 <strong id="career-flowers">0</strong>朵</span>
+            <span class="career-item">胜 <strong id="career-wins">0</strong> / 负 <strong id="career-losses">0</strong></span>
+            <span class="career-item">连胜 <strong id="career-streak">0</strong></span>
+            <span class="career-more">🏅 奖章与任务 ▸</span>
+          </button>
         </header>
 
         <main class="game-choices">
@@ -72,7 +80,10 @@
               🎨 四色区分花色：<span class="state-txt">关</span>
             </button>
             <button class="pill-toggle" id="home-toggle-music" data-active="true">
-              🎵 背景古筝：<span class="state-txt">开</span>
+              🎵 音乐：<span class="state-txt">开</span>
+            </button>
+            <button class="pill-toggle" id="home-cycle-music-style">
+              🎹 轻柔钢琴（点换曲风）
             </button>
             <button class="pill-toggle" id="home-toggle-voice" data-active="true">
               🗣️ 语音播报：<span class="state-txt">开</span>
@@ -229,6 +240,7 @@
             <button class="btn-play-primary" id="tractor-btn-play" disabled>出 牌</button>
             <button class="btn-play-secondary hidden" id="tractor-btn-auto-bury">✨ 帮选底</button>
             <button class="btn-play-primary hidden" id="tractor-btn-confirm-bury" disabled>扣底 (0/8)</button>
+            <button class="btn-play-primary hidden" id="tractor-btn-next-round">🎉 下一局 ▶</button>
           </div>
           <div class="mom-hand-container" id="tractor-mom-hand" aria-label="妈妈的手牌"></div>
         </div>
@@ -254,6 +266,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </body>
 </html>

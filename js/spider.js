@@ -5,8 +5,9 @@
  * - 支持单花色 / 双花色 / 四花色、无限悔牌、拆牌智能提示、本地存档
  */
 
-import { audio } from './audio.js?v=2';
+import { audio } from './audio.js?v=6';
 import { createCardElement, SUIT_INFO } from './cards.js?v=2';
+import { careerStats } from './stats.js?v=8';
 
 const SAVE_KEY = 'mom_cards_spider_save_v1';
 
@@ -167,6 +168,7 @@ export class SpiderGame {
 
     audio.playDeal();
     audio.speak('蜘蛛纸牌开局啦，祝妈妈玩得开心');
+    this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
     this.saveState();
     this.render();
   }
@@ -557,25 +559,32 @@ export class SpiderGame {
 
     if (completedNow) {
       if (this.completedSuits.length === 8) {
-        audio.playWin();
-        audio.speak('太厉害了，妈妈全部收齐赢啦！');
-        this.ui.launchConfetti();
+        const reward = careerStats.recordWin('spider', 180 + this.suitsCount * 40);
+        this.ui.updateCareerUI?.();
+        try {
+          audio.playWin();
+          audio.speak('太厉害了，恭喜妈妈全部收齐赢啦！');
+          this.ui.launchConfetti();
+        } catch (_) {}
         setTimeout(() => {
           this.ui.showModal({
             title: '🎉 恭喜妈妈大获全胜！',
+            dismissible: false,
             html: `
               <p style="font-size:20px;text-align:center;">
                 太棒啦！8 副牌全部收齐！<br/>
-                本局步数：<strong>${this.moves}</strong> 步 · 得分：<strong>${this.score}</strong> 分
+                本局步数：<strong>${this.moves}</strong> 步 · 牌面分：<strong>${this.score}</strong>
               </p>
+              <div class="reward-box win">🏆 荣誉积分 <strong>+${reward.earned}</strong>${reward.streak >= 2 ? ` · 🔥 <strong>${reward.streak} 连胜！</strong>` : ''}<br/>当前称号：<strong>${reward.title}</strong>（总积分 ${reward.totalPoints}）</div>
             `,
             buttons: [
               { label: '返回主页', primary: false, onClick: () => this.ui.goHome() },
-              { label: '再来一局', primary: true, onClick: () => this.newGame(this.suitsCount) }
+              { label: '再来一局 ▶', primary: true, onClick: () => this.newGame(this.suitsCount) }
             ]
           });
-        }, 450);
+        }, 400);
       } else {
+        this.ui.announceRewardExtras?.(careerStats.recordActivityProgress(40));
         audio.playChime();
         audio.speak(`收齐第${this.completedSuits.length}副牌，真棒！`);
         this.ui.showToast(`🎉 太棒了！已收齐 ${this.completedSuits.length}/8 副牌！`);
