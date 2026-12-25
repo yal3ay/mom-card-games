@@ -559,6 +559,85 @@ html, body {
   color: #fff;
 }
 
+.sub-chat-btn {
+  background: linear-gradient(180deg, rgba(226, 159, 36, 0.88), rgba(162, 101, 12, 0.94));
+  border-color: #ffe8a3;
+  color: #fffbe8;
+}
+
+/* 趣味互动气泡与快捷语浮板 */
+.seat-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.chat-bubble {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf5 0%, #f6e7c1 100%);
+  border: 1.5px solid #d49b24;
+  color: #361c03;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  animation: bubbleIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-bubble.bubble-left { left: 0; transform: none; }
+.chat-bubble.bubble-right { left: auto; right: 0; transform: none; }
+.chat-bubble.bubble-mom {
+  position: relative;
+  top: 0;
+  left: auto;
+  transform: none;
+  background: linear-gradient(180deg, #ffe999 0%, #f0b83a 100%);
+  font-size: 14px;
+}
+
+@keyframes bubbleIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.88); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.quick-chat-tray {
+  position: absolute;
+  bottom: 215px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  width: min(350px, 92%);
+  background: linear-gradient(180deg, rgba(20, 62, 46, 0.97), rgba(9, 32, 23, 0.98));
+  border: 2px solid var(--gold);
+  border-radius: 18px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+.chat-option {
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 204, 92, 0.45);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff8e2;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+
+.chat-option:active { transform: scale(0.96); background: rgba(245, 204, 92, 0.28); }
+
 /* 牌桌主舞台 */
 .tractor-arena {
   flex: 1;
@@ -700,6 +779,65 @@ html, body {
   gap: 5px;
   min-height: 44px;
   flex-shrink: 1;
+}
+
+/* 桌面正中央超大号主花色铭牌（专给长辈一眼看清打什么主！） */
+.table-trump-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(16, 56, 40, 0.88), rgba(7, 29, 20, 0.94));
+  border: 2px solid rgba(245, 204, 92, 0.82);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 240, 185, 0.3);
+}
+
+.emblem-tag {
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #f3be36 0%, #bd7b0a 100%);
+  color: #361800;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.emblem-suit-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fffdf6;
+  border: 1.5px solid #e6c675;
+  color: #111519;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.emblem-suit-box.red { color: #d61c24; }
+.emblem-suit-box svg { width: 21px; height: 21px; }
+
+.emblem-suit-name {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff8de;
+  letter-spacing: 1px;
+}
+
+.emblem-sep {
+  color: rgba(245, 204, 92, 0.7);
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.emblem-level {
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffe073;
+  letter-spacing: 1px;
 }
 
 .phase-banner {
@@ -1017,6 +1155,7 @@ html, body {
 }
 
 .hand-row {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-end;
@@ -1026,18 +1165,20 @@ html, body {
 }
 
 .hand-row + .hand-row {
-  margin-top: -24px;
-  z-index: 15;
+  margin-top: -22px;
 }
 
+.mom-hand-container.rows-3 {
+  padding-top: 14px;
+}
 .mom-hand-container.rows-3 .hand-row {
-  min-height: 82px;
+  min-height: 78px;
 }
 .mom-hand-container.rows-3 .hand-row + .hand-row {
-  margin-top: -30px;
+  margin-top: -20px;
 }
 .mom-hand-container.rows-3 .hand-card-wrap {
-  height: 84px;
+  height: 78px;
 }
 
 .hand-card-wrap {

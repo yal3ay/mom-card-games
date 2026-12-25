@@ -3,8 +3,8 @@
  */
 
 import { audio } from './audio.js?v=12';
-import { TractorGame } from './tractor.js?v=14';
-import { careerStats, MEDALS } from './stats.js?v=12';
+import { TractorGame } from './tractor.js?v=15';
+import { careerStats, MEDALS } from './stats.js?v=15';
 import { ICONS } from './icons.js?v=12';
 
 const GREETING_KEY = 'mom_cards_greeting_v1';

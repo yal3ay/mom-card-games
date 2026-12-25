@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="妈妈蜘蛛纸牌" />
+  <meta name="theme-color" content="#0b2f22" />
+  <title>妈妈的蜘蛛纸牌 · 护眼大字独立版</title>
+  <link rel="apple-touch-icon" href="./assets/app-icon.png" />
+  <link rel="icon" type="image/png" href="./assets/app-icon.png" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
+  <style>
+    /* 独立蜘蛛纸牌专页专属样式（支持宽屏/横屏/拖拽/大字） */
+    #app { max-width: 100%; }
+    #screen-spider {
+      display: flex;
+      background:
+        radial-gradient(ellipse at 50% 40%, rgba(245, 214, 120, 0.12) 0%, rgba(0, 0, 0, 0) 60%),
+        url('./assets/table-felt.jpg') center/cover no-repeat,
+        radial-gradient(circle at 50% 40%, #196b4d 0%, #0b3a29 65%, #062117 100%);
+    }
+    body.force-landscape #app {
+      position: fixed; top: 50%; left: 50%;
+      width: 100vh; width: 100dvh; height: 100vw; height: 100dvw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
+    }
+    .spider-hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 10px;
+      background: linear-gradient(180deg, #6b371b 0%, #47210e 65%, #2a1207 100%);
+      border-bottom: 2px solid rgba(245, 204, 92, 0.7);
+      flex-shrink: 0;
+    }
+    .spider-hud-left, .spider-hud-right { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .mode-pills {
+      display: inline-flex; background: rgba(0,0,0,0.34); border-radius: 10px; padding: 2px;
+      border: 1px solid rgba(245,204,92,0.45);
+    }
+    .mode-pill {
+      border: none; background: transparent; color: #f0e3c6; padding: 0 9px; height: 32px;
+      border-radius: 8px; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .mode-pill.active { background: linear-gradient(180deg, #fce084 0%, #d39620 100%); color: #361800; }
+    .stat-chip {
+      background: rgba(0,0,0,0.34); border: 1px solid rgba(245,204,92,0.4); border-radius: 9px;
+      padding: 4px 8px; font-size: 13px; font-weight: 800; color: #f5ebd5; white-space: nowrap;
+    }
+    .stat-chip strong { color: #ffe073; font-size: 15px; margin: 0 2px; }
+    .sp-btn {
+      height: 36px; padding: 0 10px; border-radius: 10px;
+      border: 1.5px solid rgba(245,204,92,0.6);
+      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(0,0,0,0.28));
+      color: #fff6dc; font-size: 14px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .sp-btn.gold { background: linear-gradient(180deg, #ffe282 0%, #d4941d 100%); color: #361800; border-color: #fff2b8; }
+    .sp-btn.green { background: linear-gradient(180deg, #32b475 0%, #197a4b 100%); color: #fff; border-color: #9bf0c5; }
+    .spider-table-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 6px 6px 8px; gap: 6px; }
+    .spider-tableau {
+      flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: clamp(3px, 0.7vw, 9px); min-height: 0; overflow-y: auto; padding-bottom: 10px;
+    }
+    .spider-col {
+      position: relative; min-height: 120px; border-radius: 9px;
+      background: rgba(0,0,0,0.16); border: 1.5px dashed rgba(245,204,92,0.28);
+    }
+    .spider-col.target-highlight { background: rgba(245,204,92,0.22); border-color: #ffe066; }
+    .spider-card-item { position: absolute; left: 0; right: 0; width: 100%; aspect-ratio: 2.35 / 3.3; max-height: 145px; }
+    .spider-card-item.draggable { touch-action: none; cursor: grab; }
+    .spider-card-item.dragging-source { opacity: 0.25; }
+    .spider-card-item.dimmed { filter: brightness(0.92); }
+    .spider-card-item.face-down { background: #8e151d url('./assets/card-back.jpg') center/cover no-repeat; border: 1.5px solid #f0cf7b; }
+    .spider-drag-ghost { position: fixed; z-index: 9999; pointer-events: none; filter: drop-shadow(0 12px 20px rgba(0,0,0,0.55)); }
+    .spider-drag-ghost.rotated-90 { transform-origin: top left; transform: rotate(90deg); }
+    .card-size-lg .card-rank { font-size: 26px; } .card-size-lg .top-suit-svg { width: 21px; height: 21px; }
+    .card-size-md .card-rank { font-size: 21px; } .card-size-md .top-suit-svg { width: 16px; height: 16px; }
+    .card-size-sm .spider-card-item { border-radius: 6px; aspect-ratio: 2 / 3.2; }
+    .card-size-sm .card-top-bar { padding: 2px 2px 0; justify-content: center; gap: 1px; }
+    .card-size-sm .card-rank { font-size: 15px; } .card-size-sm .top-suit-svg { width: 11px; height: 11px; }
+    .card-size-sm .court-big-letter { font-size: 14px; } .card-size-sm .court-suit-svg { display: none; }
+    .spider-bottom-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 8px; background: rgba(5,26,18,0.62); border-radius: 13px;
+      border: 1px solid rgba(245,204,92,0.34); flex-shrink: 0;
+    }
+    .spider-foundations { display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+    .foundation-slot {
+      flex: 0 1 40px; min-width: 18px; height: 38px; border-radius: 6px;
+      border: 1.5px dashed rgba(245,204,92,0.38); background: rgba(0,0,0,0.2);
+      display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900;
+    }
+    .foundation-slot.filled { background: #fff; border: 2px solid #f5cc5c; }
+    .spider-tip-banner { flex: 1.4 1 120px; text-align: center; font-size: 14px; font-weight: 700; color: #f6e7c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .spider-stock-btn {
+      flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px;
+      border-radius: 11px; border: 2px solid #f5cc5c; background: linear-gradient(180deg, #b01e26 0%, #701016 100%);
+      color: #fff6dc; cursor: pointer; min-height: 44px; font-weight: 900; font-size: 16px;
+    }
+    .spider-stock-btn:disabled { opacity: 0.45; }
+    .stock-pile { width: 28px; height: 38px; border-radius: 5px; background: #8e151d url('./assets/card-back.jpg') center/cover no-repeat; border: 1.5px solid #f0cf7b; box-shadow: 2px 2px 0 #d5b25b; }
+    @media (max-width: 640px) {
+      body:not(.force-landscape) .hide-narrow { display: none !important; }
+      body:not(.force-landscape) .spider-tip-banner { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <section id="screen-spider" class="screen active">
+      <header class="spider-hud">
+        <div class="spider-hud-left">
+          <div class="mode-pills" id="spider-difficulty-pills">
+            <button class="mode-pill active" data-suits="1">单<span class="hide-narrow">花色</span></button>
+            <button class="mode-pill" data-suits="2">双<span class="hide-narrow">花色</span></button>
+            <button class="mode-pill" data-suits="4">四<span class="hide-narrow">花色</span></button>
+          </div>
+          <div class="stat-chip">收<strong id="spider-completed-count">0</strong>/8</div>
+          <div class="stat-chip hide-narrow">步<strong id="spider-moves">0</strong></div>
+          <div class="stat-chip hide-narrow">分<strong id="spider-score">500</strong></div>
+        </div>
+
+        <div class="spider-hud-right">
+          <button class="sp-btn green" id="spider-btn-landscape">横屏大牌</button>
+          <button class="sp-btn gold" id="spider-btn-hint">提示</button>
+          <button class="sp-btn" id="spider-btn-undo">悔牌</button>
+          <button class="sp-btn" id="spider-btn-new">新局</button>
+          <button class="sp-btn" id="spider-btn-audio" title="音乐设置">
+            <svg class="ui-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="spider-table-wrap">
+        <div class="spider-tableau" id="spider-tableau"></div>
+        <div class="spider-bottom-bar">
+          <div class="spider-foundations" id="spider-foundations"></div>
+          <div class="spider-tip-banner" id="spider-tip-banner">支持手指直接拖拽移动，也可轻点自动移牌</div>
+          <button class="spider-stock-btn" id="spider-stock-btn">
+            <div class="stock-pile"></div>
+            <div>发牌 (<span id="spider-deals-left">5</span>)</div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="modal-backdrop hidden" id="modal-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h3 id="modal-title">提示</h3>
+          <button class="modal-close" id="modal-close-btn" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-footer" id="modal-footer"></div>
+      </div>
+    </div>
+    <div class="toast hidden" id="toast"></div>
+    <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
+  </div>
+
+  <script type="module" src="./js/spider-page.js?v=15"></script>
+</body>
+</html>

@@ -36,6 +36,7 @@ class CareerStats {
       totalWins: 0,
       totalLosses: 0,
       winStreak: 0,
+      lossStreak: 0,
       bestStreak: 0,
       spiderWins: 0,
       tractorWins: 0,
@@ -220,6 +221,7 @@ class CareerStats {
     this.data.totalWins++;
     this.data.dailyWins++;
     this.data.winStreak++;
+    this.data.lossStreak = 0;
     if (this.data.winStreak > this.data.bestStreak) {
       this.data.bestStreak = this.data.winStreak;
     }
@@ -259,6 +261,7 @@ class CareerStats {
     this.ensureToday();
     this.data.totalLosses++;
     this.data.winStreak = 0;
+    this.data.lossStreak = (this.data.lossStreak || 0) + 1;
     this.data.totalPoints += encouragementPoints;
     this.data.flowers += 1; // 参与也有 1 朵鼓励小红花
     const questRewards = this.checkDailyQuests();

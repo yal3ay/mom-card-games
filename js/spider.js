@@ -5,9 +5,9 @@
  * - 支持单花色 / 双花色 / 四花色、无限悔牌、拆牌智能提示、本地存档
  */
 
-import { audio } from './audio.js?v=6';
+import { audio } from './audio.js?v=12';
 import { createCardElement, SUIT_INFO } from './cards.js?v=2';
-import { careerStats } from './stats.js?v=8';
+import { careerStats } from './stats.js?v=15';
 
 const SAVE_KEY = 'mom_cards_spider_save_v1';
 
@@ -717,14 +717,20 @@ export class SpiderGame {
       const card = this.columns[best.fromCol][best.fromIdx];
       const suitName = SUIT_INFO[card.suit]?.name || '';
       const rankTxt = card.rank === 1 ? 'A' : card.rank === 11 ? 'J' : card.rank === 12 ? 'Q' : card.rank === 13 ? 'K' : card.rank;
-      this.dom.tipBanner.textContent = `💡 建议：把第 ${best.fromCol + 1} 列的 ${suitName}${rankTxt} 移到第 ${best.toCol + 1} 列`;
+      const msg = `建议把第${best.fromCol + 1}列的${suitName}${rankTxt}移到第${best.toCol + 1}列`;
+      this.dom.tipBanner.textContent = msg;
+      audio.speak(msg);
       this.render();
     } else if (this.stock.length >= 10) {
-      this.ui.showToast('当前没有明显可移的牌，点右下角“发牌”吧！');
+      const msg = '当前没有可移的牌，点右下角发牌吧';
+      this.ui.showToast(msg);
+      audio.speak(msg);
       this.dom.stockBtn.classList.add('hint-glow');
       setTimeout(() => this.dom.stockBtn.classList.remove('hint-glow'), 2200);
     } else {
-      this.ui.showToast('暂时没有可走的步骤了，可以点“悔牌”退回几步试试哦');
+      const msg = '暂时没有可走的步骤了，可以点悔牌退回几步试试';
+      this.ui.showToast(msg);
+      audio.speak(msg);
     }
   }
 

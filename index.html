@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=14" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
 </head>
 <body>
   <div id="app">
@@ -121,6 +121,7 @@
       <div class="dealer-subbar">
         <span id="tractor-dealer-pill">庄家：待定</span>
         <div class="subbar-quick">
+          <button class="sub-mini-btn sub-chat-btn" id="tractor-btn-chat">互动</button>
           <button class="sub-mini-btn sub-fs-btn" id="tractor-btn-fullscreen">
             <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
             全屏
@@ -135,7 +136,9 @@
       <div class="tractor-arena">
         <!-- 北家（对家·队友） -->
         <div class="seat seat-north" id="seat-north">
-          <div class="player-frame teammate">
+          <div class="seat-anchor">
+            <div class="chat-bubble hidden" id="chat-bubble-2"></div>
+            <div class="player-frame teammate">
             <div class="avatar-medallion teammate-av">友</div>
             <div class="player-meta">
               <div class="player-name">对家 <span class="role-tag">队友</span></div>
@@ -147,48 +150,73 @@
               <span class="fan-num" id="stack-num-2">25</span>
             </div>
           </div>
+          </div>
           <div class="trick-slot trick-slot-north" id="trick-slot-2"></div>
         </div>
 
         <!-- 中间对决区：西家（左） + 东家（右） -->
         <div class="tractor-middle">
           <div class="seat seat-west" id="seat-west">
-            <div class="player-frame opponent">
-              <div class="avatar-medallion opp-av">西</div>
-              <div class="player-meta">
-                <div class="player-name">西家</div>
-                <div class="player-cards-left">剩 <strong id="cards-left-1">25</strong> 张</div>
-              </div>
-              <div class="fan-stack" aria-hidden="true">
-                <span class="fan-back f1"></span>
-                <span class="fan-back f2"></span>
-                <span class="fan-num" id="stack-num-1">25</span>
+            <div class="seat-anchor">
+              <div class="chat-bubble bubble-left hidden" id="chat-bubble-1"></div>
+              <div class="player-frame opponent">
+                <div class="avatar-medallion opp-av">西</div>
+                <div class="player-meta">
+                  <div class="player-name">西家</div>
+                  <div class="player-cards-left">剩 <strong id="cards-left-1">25</strong> 张</div>
+                </div>
+                <div class="fan-stack" aria-hidden="true">
+                  <span class="fan-back f1"></span>
+                  <span class="fan-back f2"></span>
+                  <span class="fan-num" id="stack-num-1">25</span>
+                </div>
               </div>
             </div>
             <div class="trick-slot" id="trick-slot-1"></div>
           </div>
 
           <div class="seat seat-east" id="seat-east">
-            <div class="player-frame opponent">
-              <div class="fan-stack" aria-hidden="true">
-                <span class="fan-back f1"></span>
-                <span class="fan-back f2"></span>
-                <span class="fan-num" id="stack-num-3">25</span>
+            <div class="seat-anchor">
+              <div class="chat-bubble bubble-right hidden" id="chat-bubble-3"></div>
+              <div class="player-frame opponent">
+                <div class="fan-stack" aria-hidden="true">
+                  <span class="fan-back f1"></span>
+                  <span class="fan-back f2"></span>
+                  <span class="fan-num" id="stack-num-3">25</span>
+                </div>
+                <div class="player-meta" style="text-align:right;">
+                  <div class="player-name" style="justify-content:flex-end;">东家</div>
+                  <div class="player-cards-left">剩 <strong id="cards-left-3">25</strong> 张</div>
+                </div>
+                <div class="avatar-medallion opp-av">东</div>
               </div>
-              <div class="player-meta" style="text-align:right;">
-                <div class="player-name" style="justify-content:flex-end;">东家</div>
-                <div class="player-cards-left">剩 <strong id="cards-left-3">25</strong> 张</div>
-              </div>
-              <div class="avatar-medallion opp-av">东</div>
             </div>
             <div class="trick-slot" id="trick-slot-3"></div>
           </div>
         </div>
 
-        <!-- 牌桌中央提示与妈妈出牌区 -->
+        <!-- 牌桌中央大号主花色铭牌 + 提示 + 妈妈出牌区 -->
         <div class="tractor-center-stage">
+          <div class="table-trump-emblem" id="table-trump-emblem" aria-label="当前主花色与打几">
+            <span class="emblem-tag">主</span>
+            <span class="emblem-suit-box" id="emblem-suit-box"></span>
+            <span class="emblem-suit-name" id="emblem-suit-name">待定</span>
+            <span class="emblem-sep">·</span>
+            <span class="emblem-level" id="emblem-level">打 2</span>
+          </div>
+          <div class="chat-bubble bubble-mom hidden" id="chat-bubble-0"></div>
           <div class="phase-banner" id="tractor-phase-banner">准备发牌中...</div>
           <div class="trick-slot trick-slot-south" id="trick-slot-0"></div>
+        </div>
+
+        <!-- 妈妈快捷趣语浮板 -->
+        <div class="quick-chat-tray hidden" id="tractor-chat-tray">
+          <button class="chat-option" data-msg="快点儿吧，花儿都谢了！" data-reply-seat="1" data-reply="这就来这就来，别催嘛！">快点儿吧，花儿都谢了</button>
+          <button class="chat-option" data-msg="配合真默契，好队友！" data-reply-seat="2" data-reply="必须的，咱们稳赢！">配合真默契，好队友</button>
+          <button class="chat-option" data-msg="这把牌真不错呀！" data-reply-seat="3" data-reply="哎呀，那我可得小心点！">这把牌真不错呀</button>
+          <button class="chat-option" data-msg="这把牌一般，全靠队友啦！" data-reply-seat="2" data-reply="放心，看我帮你抢分！">全靠队友啦</button>
+          <button class="chat-option" data-msg="打得漂亮，甘拜下风！" data-reply-seat="1" data-reply="承让承让，下把看您的！">打得漂亮，承让啦</button>
+          <button class="chat-option" data-action="music">换一首好听的音乐</button>
         </div>
 
         <!-- 牌型大字特效浮层 -->
@@ -238,6 +266,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/app.js?v=14"></script>
+  <script type="module" src="./js/app.js?v=15"></script>
 </body>
 </html>

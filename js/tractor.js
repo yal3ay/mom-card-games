@@ -5,8 +5,8 @@
  */
 
 import { audio } from './audio.js?v=12';
-import { createCardElement, cardPointValue, SUIT_INFO, RANK_LABELS } from './cards.js?v=2';
-import { careerStats } from './stats.js?v=12';
+import { createCardElement, cardPointValue, suitSvg, SUIT_INFO, RANK_LABELS } from './cards.js?v=2';
+import { careerStats } from './stats.js?v=15';
 
 const SEAT_NAMES = ['妈妈', '西家', '对家', '东家'];
 const SUITS = ['spade', 'heart', 'club', 'diamond'];
@@ -67,6 +67,9 @@ export class TractorGame {
     this.trickUndoSnapshot = null;
 
     this.selectedIds = new Set();
+    this.opponentSharpness = 0.75; // 动态对手聪明度（按等级与连胜/连输自动调节）
+    this.bubbleTimers = {};
+    this.idleHintTimer = null;
 
     this.dom = {
       level: document.getElementById('tractor-level'),
@@ -184,6 +187,35 @@ export class TractorGame {
     this.dom.btnAutoBury.addEventListener('click', () => this.autoSelectBuryForMom());
     this.dom.btnConfirmBury.addEventListener('click', () => this.confirmMomBury());
     this.dom.btnNextRound?.addEventListener('click', () => this.startNewRound());
+
+    // 快捷趣味互动按钮与浮板
+    const chatBtn = document.getElementById('tractor-btn-chat');
+    const chatTray = document.getElementById('tractor-chat-tray');
+    if (chatBtn && chatTray) {
+      chatBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        chatTray.classList.toggle('hidden');
+      });
+      chatTray.querySelectorAll('.chat-option').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          chatTray.classList.add('hidden');
+          if (opt.dataset.action === 'music') {
+            const next = audio.cycleMusicStyle();
+            this.showSeatBubble(0, `换一首${next.label}听听！`);
+            this.ui.showToast(`已切换音乐：${next.label}`);
+            return;
+          }
+          const msg = opt.dataset.msg;
+          const replySeat = Number(opt.dataset.replySeat || 2);
+          const reply = opt.dataset.reply || '好的好的！';
+          if (msg) {
+            this.showSeatBubble(0, msg);
+            audio.speak(msg);
+            this.schedule(() => this.showSeatBubble(replySeat, reply), 750);
+          }
+        });
+      });
+    }
 
     document.getElementById('tractor-btn-last').addEventListener('click', () => this.showLastTrickModal());
     document.getElementById('tractor-btn-bottom').addEventListener('click', () => this.showBottomModal());
@@ -600,8 +632,46 @@ export class TractorGame {
 
   /* ================== 开局、亮主、扣底流程 ================== */
 
+  computeDynamicBalance() {
+    const winStreak = careerStats.data.winStreak || 0;
+    const lossStreak = careerStats.data.lossStreak || 0;
+    const lvl = this.level || 2;
+    const jitter = (Math.random() - 0.5) * 0.24;
+
+    let luckBias = jitter;
+    let sharpness = 0.72 + Math.min(0.22, (lvl - 2) * 0.025) + jitter * 0.5;
+
+    if (lossStreak >= 2) {
+      luckBias = 0.35 + Math.random() * 0.25;
+      sharpness = 0.45;
+    } else if (winStreak >= 3) {
+      luckBias = -0.32 - Math.random() * 0.2;
+      sharpness = 0.94;
+    } else if (lvl >= 8 && Math.random() < 0.6) {
+      luckBias -= 0.16;
+      sharpness = Math.min(0.96, sharpness + 0.1);
+    }
+
+    this.opponentSharpness = Math.max(0.38, Math.min(0.98, sharpness));
+    return luckBias;
+  }
+
+  showSeatBubble(seat, text) {
+    const el = document.getElementById(`chat-bubble-${seat}`);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(this.bubbleTimers[seat]);
+    this.bubbleTimers[seat] = setTimeout(() => el.classList.add('hidden'), 2400);
+  }
+
+  pickLine(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
   startNewRound() {
     this.clearTimers();
+    clearTimeout(this.idleHintTimer);
     this.phase = 'bidding';
     this.trumpSuit = null;
     this.bidderSeat = null;
@@ -619,6 +689,8 @@ export class TractorGame {
     } else {
       this.level = this.isMomTeam(this.dealerSeat) ? this.momTeamLevel : this.oppTeamLevel;
     }
+
+    const luckBias = this.computeDynamicBalance();
 
     // 生成两副 108 张牌
     const deck = [];
@@ -644,9 +716,36 @@ export class TractorGame {
     for (let i = 0; i < 100; i++) {
       this.hands[i % 4].push(dealPool[i]);
     }
+
+    // 根据等级与连胜/连输柔和调节 1~2 张关键大牌，让手气有起伏、既不老赢也不老输
+    if (Math.abs(luckBias) > 0.22) {
+      const swaps = Math.abs(luckBias) > 0.4 ? 2 : 1;
+      const favSeats = luckBias > 0 ? [0, 2] : [1, 3];
+      const otherSeats = luckBias > 0 ? [1, 3] : [0, 2];
+      for (let k = 0; k < swaps; k++) {
+        const dst = favSeats[k % 2];
+        const src = otherSeats[k % 2];
+        const bigIdx = this.hands[src].findIndex((c) => c.suit === 'joker' || c.rank === this.level || c.rank === 14);
+        const smallIdx = this.hands[dst].findIndex((c) => c.suit !== 'joker' && c.rank !== this.level && c.rank <= 7 && cardPointValue(c) === 0);
+        if (bigIdx !== -1 && smallIdx !== -1) {
+          const tmp = this.hands[src][bigIdx];
+          this.hands[src][bigIdx] = this.hands[dst][smallIdx];
+          this.hands[dst][smallIdx] = tmp;
+        }
+      }
+    }
+
     audio.playDeal();
     audio.speak(`新一局开始，本局打${RANK_LABELS[this.level]}，请看牌亮主`);
     this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
+
+    if (luckBias > 0.25) {
+      this.schedule(() => this.showSeatBubble(2, '这把手气看着不错，加油！'), 500);
+    } else if (luckBias < -0.25) {
+      this.schedule(() => this.showSeatBubble(3, '这局我们可要认真打啦！'), 500);
+    } else {
+      this.schedule(() => this.showSeatBubble(2, this.pickLine(['开局啦，配合打好哦！', '来吧，看看谁手气旺！'])), 500);
+    }
 
     // 先看电脑是否有强亮主，确定后再按主花色排序，保证所有主牌立刻整齐排在最左边！
     this.aiConsiderBid();
@@ -914,8 +1013,15 @@ export class TractorGame {
           lead.type === 'pair' ? '对子' : lead.type === 'tractor' ? '拖拉机' : lead.type === 'throw' ? '甩牌' : '单张';
         this.dom.phaseBanner.textContent = `轮到妈妈跟牌（本轮需出 ${lead.count} 张 · ${suitName}${typeName}）`;
       }
+      clearTimeout(this.idleHintTimer);
+      this.idleHintTimer = setTimeout(() => {
+        if (this.phase === 'playing' && this.currentTurn === 0) {
+          this.showSeatBubble(2, '不着急慢慢想，点提示也行哦');
+        }
+      }, 12000);
       this.renderAll();
     } else {
+      clearTimeout(this.idleHintTimer);
       this.dom.phaseBanner.textContent = `${SEAT_NAMES[this.currentTurn]}正在思考出牌...`;
       this.renderAll();
       const seat = this.currentTurn;
@@ -980,11 +1086,16 @@ export class TractorGame {
         audio.playChime();
         audio.speak(`${SEAT_NAMES[seat]}出拖拉机！`);
         this.showCallout('拖 拉 机！');
+        if (seat === 0) {
+          this.showSeatBubble(2, this.pickLine(['太漂亮啦！大拖拉机！', '厉害厉害，这把稳了！']));
+          this.schedule(() => this.showSeatBubble(1, '哎呀，这手牌太大了！'), 450);
+        }
       } else if (analysis.type === 'pair') {
         audio.speak(`${SEAT_NAMES[seat]}出对子`);
       } else if (analysis.type === 'throw') {
         audio.speak(`${SEAT_NAMES[seat]}甩牌`);
         this.showCallout('甩 牌！');
+        if (seat === 0) this.showSeatBubble(2, '好一手漂亮的甩牌！');
       }
     } else {
       const lead = this.currentTrick[0].analysis;
@@ -993,6 +1104,12 @@ export class TractorGame {
         audio.playChime();
         audio.speak(`${SEAT_NAMES[seat]}主牌杀！`);
         this.showCallout('主 牌 杀！');
+        if (seat === 0) {
+          this.showSeatBubble(2, '杀得漂亮！');
+          this.schedule(() => this.showSeatBubble(3, '哎哟，被妈妈杀掉了！'), 420);
+        } else if (!this.isMomTeam(seat)) {
+          this.showSeatBubble(seat, '嘿嘿，我手里还有主！');
+        }
       }
     }
 
@@ -1014,8 +1131,15 @@ export class TractorGame {
       audio.playChime();
       this.showCallout(`+${trickPoints} 分！`, true);
       this.ui.showToast(`${SEAT_NAMES[winner]}赢下本轮，闲家拿到 ${trickPoints} 分！`);
+      if (trickPoints >= 15) {
+        if (this.isMomTeam(winner)) this.showSeatBubble(2, '大丰收！这把抓了好多分！');
+        else this.showSeatBubble(2, '没事，下轮咱们抢回来！');
+      }
     } else if (trickPoints > 0) {
       this.ui.showToast(`${SEAT_NAMES[winner]}保住了本轮 ${trickPoints} 分！`);
+      if (trickPoints >= 15 && this.isMomTeam(winner)) {
+        this.showSeatBubble(2, '稳稳保住大分数，真棒！');
+      }
     }
 
     this.lastTrick = this.currentTrick.map((e) => ({ seat: e.seat, cards: [...e.cards] }));
@@ -1352,8 +1476,9 @@ export class TractorGame {
       return picked;
     }
 
-    // 情况 B：缺门！可以垫牌或全主毙牌
-    if (inSuit.length === 0 && suit !== 'TRUMP' && !partnerWinning) {
+    // 情况 B：缺门！可以垫牌或全主毙牌（对手按动态难度决定是否积极主牌杀）
+    const wantToCut = this.isMomTeam(seat) || Math.random() < this.opponentSharpness;
+    if (inSuit.length === 0 && suit !== 'TRUMP' && !partnerWinning && wantToCut) {
       const trumps = hand.filter((c) => this.isTrump(c));
       if (trumps.length >= count) {
         const trDec = this.decomposeSameSuit(trumps);
@@ -1475,13 +1600,27 @@ export class TractorGame {
       scoreFill.style.width = `${Math.min(100, Math.round((this.defenderPoints / 80) * 100))}%`;
     }
 
+    const embSuitBox = document.getElementById('emblem-suit-box');
+    const embSuitName = document.getElementById('emblem-suit-name');
+    const embLevel = document.getElementById('emblem-level');
+    if (embLevel) embLevel.textContent = `打 ${RANK_LABELS[this.level]}`;
+
     if (this.bidderSeat === null) {
       this.dom.trumpPill.textContent = '主:待定';
+      if (embSuitName) embSuitName.textContent = '待定';
+      if (embSuitBox) { embSuitBox.innerHTML = '？'; embSuitBox.classList.remove('red'); }
     } else if (this.trumpSuit === null) {
       this.dom.trumpPill.textContent = '主:无主';
+      if (embSuitName) embSuitName.textContent = '无主';
+      if (embSuitBox) { embSuitBox.innerHTML = '王'; embSuitBox.classList.add('red'); }
     } else {
       const info = SUIT_INFO[this.trumpSuit];
       this.dom.trumpPill.textContent = `主:${info.symbol}${info.name}`;
+      if (embSuitName) embSuitName.textContent = info.name;
+      if (embSuitBox) {
+        embSuitBox.innerHTML = suitSvg(this.trumpSuit);
+        embSuitBox.classList.toggle('red', info.color === 'red');
+      }
     }
 
     if (this.dealerSeat === null) {
@@ -1594,7 +1733,7 @@ export class TractorGame {
     rows.forEach((rowCards, rowIdx) => {
       const rowEl = document.createElement('div');
       rowEl.className = 'hand-row';
-      rowEl.style.zIndex = String(rowIdx + 1);
+      rowEl.style.zIndex = String((rowIdx + 1) * 10);
       const n = rowCards.length;
       // 严格按容器宽度计算步距，绝不超出左右边缘半像素！
       let step = cardW - 14;
