@@ -494,6 +494,12 @@ html, body {
   cursor: pointer;
 }
 
+.sub-fs-btn {
+  background: linear-gradient(180deg, rgba(46, 173, 108, 0.85), rgba(24, 112, 68, 0.92));
+  border-color: #9bf0c5;
+  color: #fff;
+}
+
 /* 牌桌主舞台 */
 .tractor-arena {
   flex: 1;
@@ -502,8 +508,8 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 8px 10px 8px;
-  gap: 6px;
+  padding: 6px 10px 10px;
+  gap: 4px;
 }
 
 /* 精美人物名牌框（告别廉价 emoji） */
@@ -632,8 +638,9 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 98px;
+  gap: 5px;
+  min-height: 44px;
+  flex-shrink: 1;
 }
 
 .phase-banner {
@@ -796,16 +803,20 @@ html, body {
 
 /* 出牌落桌区 + 飞入动效 */
 .trick-slot {
-  min-height: 78px;
+  min-height: 70px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.trick-slot-south:empty {
+  min-height: 0;
+}
+
 .trick-slot .playing-card {
-  width: 58px;
-  height: 82px;
-  margin-left: -18px;
+  width: 54px;
+  height: 76px;
+  margin-left: -17px;
   cursor: default;
   animation: cardLand 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -935,12 +946,12 @@ html, body {
 .mom-hand-container {
   background: linear-gradient(180deg, rgba(6, 26, 18, 0.48), rgba(4, 18, 13, 0.72));
   border-top: 2px solid rgba(245, 204, 92, 0.45);
-  border-radius: 20px 20px 10px 10px;
-  padding: 18px 8px 10px;
+  border-radius: 18px 18px 8px 8px;
+  padding: 16px 8px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.3);
 }
 
@@ -948,14 +959,19 @@ html, body {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  min-height: 102px;
+  min-height: 92px;
   max-width: 100%;
   padding: 0 4px;
 }
 
+.hand-row + .hand-row {
+  margin-top: -22px;
+  z-index: 15;
+}
+
 .hand-card-wrap {
-  width: 68px;
-  height: 100px;
+  width: 66px;
+  height: 92px;
   position: relative;
   flex-shrink: 0;
   touch-action: none;

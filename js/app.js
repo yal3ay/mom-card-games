@@ -302,6 +302,31 @@ class AppController {
       this.tractor.leave();
       this.goHome();
     });
+
+    const fsBtn = document.getElementById('tractor-btn-fullscreen');
+    if (fsBtn) {
+      if (window.AndroidVoice) fsBtn.classList.add('hidden');
+      fsBtn.addEventListener('click', () => this.toggleFullscreen());
+    }
+  }
+
+  toggleFullscreen() {
+    const doc = document;
+    const el = doc.documentElement;
+    const isFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+    if (!isFs) {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(el))
+          .then(() => setTimeout(() => this.refreshActiveGame(), 120))
+          .catch(() => this.showToast('当前内置浏览器不支持全屏，请用系统 Chrome 打开或安装安卓版 App'));
+      } else {
+        this.showToast('请用 Safari 添加到主屏幕即可全屏');
+      }
+    } else {
+      const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(doc)).catch(() => {});
+    }
   }
 
   switchScreen(name) {
