@@ -7,7 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="蜘蛛纸牌" />
   <meta name="theme-color" content="#0b2f22" />
-  <title>蜘蛛纸牌 · 必可解智力动效版</title>
+  <title>蜘蛛纸牌 · 实证必有解智力版</title>
+  <link rel="manifest" href="./spider-manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
   <link rel="stylesheet" href="./styles.css?v=16" />
@@ -30,15 +31,18 @@
     body.four-color-mode .playing-card.suit-club { color: #137a3e; }
     body.four-color-mode .playing-card.suit-diamond { color: #165cd1; }
 
-    /* ===== 顶部红木鎏金顶栏 ===== */
+    /* ===== 顶部红木鎏金顶栏（兼容 iPhone 灵动岛/横屏左右安全区） ===== */
     .spider-hud {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 7px 10px;
+      padding: calc(7px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 7px calc(10px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, #6b371b 0%, #47210e 65%, #2a1207 100%);
       border-bottom: 2px solid rgba(245, 204, 92, 0.72);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
       flex-shrink: 0;
       z-index: 30;
+    }
+    body.force-landscape .spider-hud {
+      padding: 4px 12px;
     }
     .spider-brand {
       display: flex; align-items: center; gap: 6px;
@@ -229,17 +233,17 @@
 <body>
   <div id="app">
     <section id="screen-spider" class="screen active">
-      <!-- 顶部红木鎏金栏：标题 + 难度 + 横屏切换 -->
+      <!-- 顶部红木鎏金栏：标题 + 实证有解局号 + 难度 + 横屏切换 -->
       <header class="spider-hud">
         <div class="spider-brand">
           <span>蜘蛛纸牌</span>
-          <span class="solvable-badge">必可解</span>
+          <span class="solvable-badge" id="spider-puzzle-badge">验算有解</span>
         </div>
 
         <div class="mode-pills" id="spider-difficulty-pills">
-          <button class="mode-pill active" data-suits="1">单花色</button>
+          <button class="mode-pill" data-suits="1">单花色</button>
           <button class="mode-pill" data-suits="2">双花色</button>
-          <button class="mode-pill" data-suits="4">四花色</button>
+          <button class="mode-pill active" data-suits="4">四花色</button>
         </div>
 
         <button class="sp-btn green" id="spider-btn-landscape">横屏</button>
@@ -305,6 +309,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=21"></script>
+  <script type="module" src="./js/spider-page.js?v=22"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
  * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
 import { audio } from './audio.js?v=19';
-import { SpiderGame } from './spider.js?v=21';
+import { SpiderGame } from './spider.js?v=22';
 import { ICONS } from './icons.js?v=12';
 import { fx } from './fx.js?v=19';
 
@@ -17,6 +17,10 @@ class SpiderStandaloneApp {
     document.body.classList.toggle('four-color-mode', this.fourColor);
 
     this.spider = new SpiderGame(this);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
 
     this.initModals();
     this.initControls();
@@ -130,10 +134,18 @@ class SpiderStandaloneApp {
       makeBtn(ICONS.music, () => `背景音乐：${audio.prefs.music ? '已开启' : '已关闭'}`, () => audio.toggle('music'));
       makeBtn(ICONS.voice, () => `中文语音：${audio.prefs.voice ? '已开启' : '已关闭'}`, () => audio.toggle('voice'));
       makeBtn(ICONS.sfx, () => `打击音效：${audio.prefs.sfx ? '已开启' : '已关闭'}`, () => audio.toggle('sfx'));
-      makeBtn(ICONS.fullscreen, () => '切换全屏模式', () => {
-        const doc = document;
-        if (!doc.fullscreenElement && !doc.webkitFullscreenElement) this.enterFullscreenSilent();
-        else (doc.exitFullscreen || doc.webkitExitFullscreen)?.call(doc);
+      makeBtn(ICONS.fullscreen, () => '安装到手机桌面（全屏独立 App）', () => {
+        this.showModal({
+          title: '安装《蜘蛛纸牌》为全屏独立 App',
+          html: `
+            <p style="margin-top:0;">添加到桌面后点开就是<strong>100% 整屏无浏览器栏</strong>，而且<strong>竖屏横屏随手机旋转自动铺满</strong>：</p>
+            <ul style="padding-left:20px;line-height:1.8;">
+              <li><strong>iPhone / iPad（Safari）</strong>：点底部<strong>“分享”按钮</strong>（方框向上箭头）→ 往下滑点<strong>“添加到主屏幕”</strong> → 点<strong>“添加”</strong>。</li>
+              <li><strong>安卓手机（Chrome）</strong>：点右上角<strong>“⋮”</strong> → <strong>“添加到主屏幕”</strong>。</li>
+            </ul>
+          `,
+          buttons: [{ label: '我知道了', primary: true }]
+        });
       });
 
       const rec = this.spider.records;
