@@ -2,10 +2,11 @@
  * 《妈妈的拖拉机》主控（极简大字、一进就玩、荣誉激励、多风格音乐）
  */
 
-import { audio } from './audio.js?v=12';
-import { TractorGame } from './tractor.js?v=15';
+import { audio } from './audio.js?v=16';
+import { TractorGame } from './tractor.js?v=16';
 import { careerStats, MEDALS } from './stats.js?v=15';
 import { ICONS } from './icons.js?v=12';
+import { fx } from './fx.js?v=16';
 
 const GREETING_KEY = 'mom_cards_greeting_v1';
 const DEFAULT_GREETING = '祝亲爱的妈妈天天开心，笑口常开，越玩越年轻！';
@@ -327,9 +328,97 @@ class AppController {
     });
 
     const fsBtn = document.getElementById('tractor-btn-fullscreen');
-    if (fsBtn) {
-      if (window.AndroidVoice) fsBtn.classList.add('hidden');
-      fsBtn.addEventListener('click', () => this.toggleFullscreen());
+    const homeFsBtn = document.getElementById('home-btn-fullscreen');
+    const homeInstallBtn = document.getElementById('home-btn-install');
+
+    if (window.AndroidVoice) {
+      fsBtn?.classList.add('hidden');
+      homeFsBtn?.classList.add('hidden');
+      homeInstallBtn?.classList.add('hidden');
+    } else {
+      fsBtn?.addEventListener('click', () => this.toggleFullscreen());
+      homeFsBtn?.addEventListener('click', () => this.toggleFullscreen());
+      homeInstallBtn?.addEventListener('click', () => this.openInstallAppModal());
+
+      const syncFsState = () => {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (homeFsBtn) {
+          homeFsBtn.dataset.active = String(isFs);
+          const sp = homeFsBtn.querySelector('.fs-txt');
+          if (sp) sp.textContent = isFs ? '开' : '关';
+        }
+      };
+      document.addEventListener('fullscreenchange', syncFsState);
+      document.addEventListener('webkitfullscreenchange', syncFsState);
+      syncFsState();
+    }
+  }
+
+  openInstallAppModal() {
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isAndroid) {
+      this.showModal({
+        title: '安装《妈妈拖拉机》独立全屏 App',
+        html: `
+          <p style="font-size:18px;margin-top:0;">安卓手机推荐直接下载安装原生 App，装好后桌面有大图标、<strong>永久真全屏无地址栏、没网也能玩</strong>：</p>
+          <p style="font-size:15px;opacity:0.9;">点下方金色大按钮下载 <code>mom-tractor.apk</code>，下载完成后点击“安装”即可。</p>
+        `,
+        buttons: [
+          { label: '稍后再说', primary: false },
+          {
+            label: '直接下载安卓安装包 (1.3MB)',
+            primary: true,
+            onClick: () => {
+              const a = document.createElement('a');
+              a.href = './mom-tractor.apk';
+              a.download = '妈妈的拖拉机.apk';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              this.showToast('正在下载安卓安装包，下载完成后点击安装即可');
+            }
+          }
+        ]
+      });
+    } else if (isIOS) {
+      this.showModal({
+        title: '安装到 iPad / iPhone 桌面',
+        html: `
+          <p style="font-size:18px;margin-top:0;">只需两步，把《妈妈拖拉机》装到桌面像真正的 App 一样全屏运行：</p>
+          <ol style="font-size:17px;line-height:1.8;padding-left:20px;">
+            <li>点击 Safari 浏览器的 <strong>“分享”按钮</strong>（方框带向上箭头）</li>
+            <li>往下滑动选择 <strong>“添加到主屏幕”</strong> → 点右上角 <strong>“添加”</strong> 即可！</li>
+          </ol>
+        `,
+        buttons: [{ label: '我知道了', primary: true }]
+      });
+    } else {
+      this.showModal({
+        title: '安装《妈妈拖拉机》成独立 App',
+        html: `
+          <ul style="font-size:17px;line-height:1.75;padding-left:20px;">
+            <li><strong>安卓手机</strong>：点下方按钮直接下载独立原生全屏安装包（<code>mom-tractor.apk</code>）安装即可。</li>
+            <li><strong>iPad / iPhone</strong>：用 Safari 打开本页，点“分享” → “添加到主屏幕”。</li>
+          </ul>
+        `,
+        buttons: [
+          { label: '关闭', primary: false },
+          {
+            label: '下载安卓安装包 (.apk)',
+            primary: true,
+            onClick: () => {
+              const a = document.createElement('a');
+              a.href = './mom-tractor.apk';
+              a.download = '妈妈的拖拉机.apk';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+            }
+          }
+        ]
+      });
     }
   }
 
@@ -418,46 +507,7 @@ class AppController {
   }
 
   launchConfetti() {
-    const canvas = document.getElementById('confetti-canvas');
-    if (!canvas) return;
-    const appEl = document.getElementById('app');
-    canvas.classList.remove('hidden');
-    canvas.width = appEl?.clientWidth || window.innerWidth;
-    canvas.height = appEl?.clientHeight || window.innerHeight;
-    const ctx = canvas.getContext('2d');
-    const colors = ['#f6d36b', '#e63946', '#ff9f1c', '#2ec4b6', '#ffffff', '#ff6b9d'];
-
-    const pieces = Array.from({ length: 120 }, () => ({
-      x: Math.random() * canvas.width,
-      y: -20 - Math.random() * 180,
-      w: 9 + Math.random() * 8,
-      h: 7 + Math.random() * 6,
-      vx: (Math.random() - 0.5) * 4,
-      vy: 3 + Math.random() * 5,
-      rot: Math.random() * Math.PI * 2,
-      vr: (Math.random() - 0.5) * 0.2,
-      color: colors[Math.floor(Math.random() * colors.length)]
-    }));
-
-    let frame = 0;
-    const tick = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      pieces.forEach((p) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vr;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-      frame++;
-      if (frame < 160) requestAnimationFrame(tick);
-      else canvas.classList.add('hidden');
-    };
-    tick();
+    fx.fireworksShow();
   }
 
   registerPWA() {

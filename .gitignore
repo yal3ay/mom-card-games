@@ -2,4 +2,5 @@ android-app/build/
 android-app/assets/
 android-app/res/
 android-app/*.jks
-*.apk
+*.idsig
+妈妈的拖拉机.apk

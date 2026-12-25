@@ -320,7 +320,7 @@ class AudioEngine {
     this.rainGain = gain;
   }
 
-  /* ================== 纸牌音效 ================== */
+  /* ================== 纸牌打击感音效 ================== */
   playCardTap() {
     if (!this.prefs.sfx) return;
     const ctx = this.ensureContext();
@@ -329,14 +329,110 @@ class AudioEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(340, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+    osc.frequency.setValueAtTime(360, now);
+    osc.frequency.exponentialRampToValueAtTime(145, now + 0.055);
     gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.08);
+    osc.stop(now + 0.075);
+  }
+
+  /* 实木拍桌干脆打击音（出牌落桌瞬间） */
+  playCardSlam() {
+    if (!this.prefs.sfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 实木桌面低频“咚”
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(165, now);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.11);
+    thudGain.gain.setValueAtTime(0.26, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    thud.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.14);
+
+    // 纸牌拍击脆响“啪”
+    const bufLen = Math.floor(ctx.sampleRate * 0.045);
+    const buffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.25));
+    }
+    const snap = ctx.createBufferSource();
+    snap.buffer = buffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1850, now);
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.22, now);
+    snap.connect(bp);
+    bp.connect(snapGain);
+    snapGain.connect(ctx.destination);
+    snap.start(now);
+  }
+
+  /* 重磅爆炸轰鸣（拖拉机 / 主牌杀 / 甩牌） */
+  playImpactBoom(heavy = false) {
+    if (!this.prefs.sfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 重低音冲击波
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(heavy ? 150 : 190, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + (heavy ? 0.34 : 0.24));
+    subGain.gain.setValueAtTime(heavy ? 0.38 : 0.28, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.38 : 0.26));
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.4);
+
+    // 爆裂冲击噪声
+    const dur = heavy ? 0.22 : 0.14;
+    const bufLen = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.32));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(heavy ? 1100 : 1600, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(heavy ? 0.24 : 0.18, now);
+    noise.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+
+    // 鎏金和弦亮音
+    const notes = heavy ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 987.77];
+    notes.forEach((f, idx) => {
+      setTimeout(() => this.playFeltPianoNote(f, 0.08, 0.9), idx * 45);
+    });
+  }
+
+  /* 金币连响（单轮抓大把分） */
+  playCoinBurst() {
+    if (!this.prefs.sfx) return;
+    const notes = [880, 1046.5, 1318.5, 1567.98];
+    notes.forEach((f, i) => {
+      setTimeout(() => this.playFeltPianoNote(f, 0.075, 0.65), i * 55);
+    });
   }
 
   playDeal() {

@@ -4,9 +4,10 @@
  * 逆时针出牌顺序：0 -> 3 -> 2 -> 1 -> 0
  */
 
-import { audio } from './audio.js?v=12';
+import { audio } from './audio.js?v=16';
 import { createCardElement, cardPointValue, suitSvg, SUIT_INFO, RANK_LABELS } from './cards.js?v=2';
 import { careerStats } from './stats.js?v=15';
+import { fx } from './fx.js?v=16';
 
 const SEAT_NAMES = ['妈妈', '西家', '对家', '东家'];
 const SUITS = ['spade', 'heart', 'club', 'diamond'];
@@ -1079,29 +1080,50 @@ export class TractorGame {
 
     this.currentTrick.push({ seat, cards, analysis });
 
-    // 音效与中文播报
-    audio.playCardTap();
+    // 打击感音效 + 爆炸粒子特效 + 中文播报
+    const seatCoords = {
+      0: [0.5, 0.56],
+      1: [0.24, 0.44],
+      2: [0.5, 0.25],
+      3: [0.76, 0.44]
+    };
+    const [fxX, fxY] = seatCoords[seat] || [0.5, 0.48];
+    const hasBigJoker = cards.some((c) => c.suit === 'joker' && c.rank === 16);
+
     if (isLead) {
       if (analysis.type === 'tractor') {
-        audio.playChime();
+        audio.playImpactBoom(true);
+        fx.tractorExplosion();
         audio.speak(`${SEAT_NAMES[seat]}出拖拉机！`);
         this.showCallout('拖 拉 机！');
         if (seat === 0) {
           this.showSeatBubble(2, this.pickLine(['太漂亮啦！大拖拉机！', '厉害厉害，这把稳了！']));
           this.schedule(() => this.showSeatBubble(1, '哎呀，这手牌太大了！'), 450);
         }
-      } else if (analysis.type === 'pair') {
-        audio.speak(`${SEAT_NAMES[seat]}出对子`);
       } else if (analysis.type === 'throw') {
+        audio.playImpactBoom(true);
+        fx.tractorExplosion();
         audio.speak(`${SEAT_NAMES[seat]}甩牌`);
         this.showCallout('甩 牌！');
         if (seat === 0) this.showSeatBubble(2, '好一手漂亮的甩牌！');
+      } else if (hasBigJoker) {
+        audio.playImpactBoom(false);
+        fx.trumpCutExplosion();
+        audio.speak(`${SEAT_NAMES[seat]}出大王！`);
+        this.showCallout('大 王 压 阵！');
+      } else {
+        audio.playCardSlam();
+        fx.cardSlam(fxX, fxY);
+        if (analysis.type === 'pair') {
+          audio.speak(`${SEAT_NAMES[seat]}出对子`);
+        }
       }
     } else {
       const lead = this.currentTrick[0].analysis;
       const newBest = this.getTrickWinningEntry(this.currentTrick);
       if (newBest.seat === seat && prevBest && lead.suit !== 'TRUMP' && analysis.suit === 'TRUMP') {
-        audio.playChime();
+        audio.playImpactBoom(false);
+        fx.trumpCutExplosion();
         audio.speak(`${SEAT_NAMES[seat]}主牌杀！`);
         this.showCallout('主 牌 杀！');
         if (seat === 0) {
@@ -1110,6 +1132,14 @@ export class TractorGame {
         } else if (!this.isMomTeam(seat)) {
           this.showSeatBubble(seat, '嘿嘿，我手里还有主！');
         }
+      } else if (hasBigJoker && newBest.seat === seat) {
+        audio.playImpactBoom(false);
+        fx.trumpCutExplosion();
+        audio.speak(`${SEAT_NAMES[seat]}大王管上！`);
+        this.showCallout('大 王 管 上！');
+      } else {
+        audio.playCardSlam();
+        fx.cardSlam(fxX, fxY);
       }
     }
 
@@ -1128,7 +1158,12 @@ export class TractorGame {
 
     if (!this.isDealerTeam(winner) && trickPoints > 0) {
       this.defenderPoints += trickPoints;
-      audio.playChime();
+      if (trickPoints >= 15) {
+        audio.playCoinBurst();
+        fx.pointsBurst();
+      } else {
+        audio.playChime();
+      }
       this.showCallout(`+${trickPoints} 分！`, true);
       this.ui.showToast(`${SEAT_NAMES[winner]}赢下本轮，闲家拿到 ${trickPoints} 分！`);
       if (trickPoints >= 15) {
@@ -1136,10 +1171,12 @@ export class TractorGame {
         else this.showSeatBubble(2, '没事，下轮咱们抢回来！');
       }
     } else if (trickPoints > 0) {
-      this.ui.showToast(`${SEAT_NAMES[winner]}保住了本轮 ${trickPoints} 分！`);
       if (trickPoints >= 15 && this.isMomTeam(winner)) {
+        audio.playCoinBurst();
+        fx.pointsBurst();
         this.showSeatBubble(2, '稳稳保住大分数，真棒！');
       }
+      this.ui.showToast(`${SEAT_NAMES[winner]}保住了本轮 ${trickPoints} 分！`);
     }
 
     this.lastTrick = this.currentTrick.map((e) => ({ seat: e.seat, cards: [...e.cards] }));

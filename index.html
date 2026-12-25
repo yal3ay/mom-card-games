@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=15" />
+  <link rel="stylesheet" href="./styles.css?v=16" />
 </head>
 <body>
   <div id="app">
@@ -73,6 +73,14 @@
           </button>
 
           <div class="home-mini-tools">
+            <button class="tool-chip tool-install" id="home-btn-install">
+              <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              安装成 App
+            </button>
+            <button class="tool-chip tool-fs" id="home-btn-fullscreen" data-active="false">
+              <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              全屏：<span class="fs-txt">关</span>
+            </button>
             <button class="tool-chip" id="home-cycle-music-style">
               <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
               <span class="style-txt">轻柔钢琴 · 换曲</span>
@@ -262,10 +270,11 @@
     <!-- 轻量漂浮提示 -->
     <div class="toast hidden" id="toast"></div>
 
-    <!-- 胜利彩带层 -->
+    <!-- 屏幕闪光与爆炸粒子特效层 -->
+    <div id="fx-screen-flash" class="fx-screen-flash hidden"></div>
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/app.js?v=15"></script>
+  <script type="module" src="./js/app.js?v=16"></script>
 </body>
 </html>

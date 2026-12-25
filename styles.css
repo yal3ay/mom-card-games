@@ -416,6 +416,56 @@ html, body {
 
 .tool-chip[data-active="false"], .pill-toggle[data-active="false"] { opacity: 0.62; }
 
+.tool-install {
+  background: linear-gradient(180deg, rgba(235, 165, 32, 0.92), rgba(168, 98, 12, 0.96));
+  border-color: #fff0b3;
+  color: #fffbe8;
+}
+
+.tool-fs {
+  background: linear-gradient(180deg, rgba(40, 158, 98, 0.88), rgba(20, 96, 58, 0.94));
+  border-color: #9bf0c5;
+  color: #fff;
+}
+
+/* 打击感震屏与全屏闪光特效 */
+#app.fx-shake-sm {
+  animation: screenShakeSm 0.26s ease-out;
+}
+#app.fx-shake-lg {
+  animation: screenShakeLg 0.44s ease-out;
+}
+
+@keyframes screenShakeSm {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  45% { transform: translate(4px, -3px); }
+  70% { transform: translate(-2px, 2px); }
+}
+
+@keyframes screenShakeLg {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-7px, 5px); }
+  28% { transform: translate(7px, -5px); }
+  46% { transform: translate(-5px, -4px); }
+  66% { transform: translate(5px, 4px); }
+  84% { transform: translate(-2px, 2px); }
+}
+
+.fx-screen-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 140;
+}
+.fx-screen-flash.flash-run {
+  animation: flashPulse 0.34s ease-out forwards;
+}
+@keyframes flashPulse {
+  0%   { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
 /* ================= 精品竖屏牌桌 ================= */
 #screen-tractor {
   background:
@@ -1019,8 +1069,9 @@ html, body {
 }
 
 @keyframes cardLand {
-  from { opacity: 0.2; transform: translateY(-14px) scale(0.86); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  0%   { opacity: 0.25; transform: translateY(-22px) scale(1.26); }
+  62%  { opacity: 1;    transform: translateY(2px) scale(0.95); }
+  100% { opacity: 1;    transform: translateY(0) scale(1); }
 }
 
 .trick-slot .playing-card:first-child { margin-left: 0; }
