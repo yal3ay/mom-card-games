@@ -1801,7 +1801,7 @@ export class SpiderGame {
       const needed = faceDownCount * downStep + Math.max(0, faceUpCount - 1) * baseUpStep;
       const upStep =
         needed > maxSpace && faceUpCount > 1
-          ? Math.max(isSmallCol ? 15 : 18, Math.floor((maxSpace - faceDownCount * downStep) / (faceUpCount - 1)))
+          ? Math.max(isSmallCol ? 12 : 15, Math.floor((maxSpace - faceDownCount * downStep) / (faceUpCount - 1)))
           : baseUpStep;
 
       let topOffset = 0;
