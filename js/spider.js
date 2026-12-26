@@ -41,6 +41,7 @@ export class SpiderGame {
 
     this.dom = {
       tableau: document.getElementById('spider-tableau'),
+      colHeaders: document.getElementById('spider-col-headers'),
       foundations: document.getElementById('spider-foundations'),
       stockBtn: document.getElementById('spider-stock-btn'),
       dealsLeft: document.getElementById('spider-deals-left'),
@@ -1712,7 +1713,7 @@ export class SpiderGame {
     this.dom.dealsLeft.textContent = String(dealsLeft);
     this.dom.stockBtn.disabled = dealsLeft === 0;
 
-    // 渲染已收齐的 8 个槽位
+    // 渲染已收齐的 8 个槽位（未收齐时清晰标出 1~8）
     this.dom.foundations.innerHTML = '';
     for (let i = 0; i < 8; i++) {
       const slot = document.createElement('div');
@@ -1724,10 +1725,25 @@ export class SpiderGame {
         slot.style.color = info.color === 'red' ? '#d61c24' : '#111519';
         slot.textContent = info.symbol;
       } else {
-        slot.textContent = '★';
-        slot.style.opacity = '0.28';
+        slot.textContent = String(i + 1);
+        slot.style.color = '#f6d88b';
+        slot.style.fontSize = '13px';
+        slot.style.opacity = '0.45';
       }
       this.dom.foundations.appendChild(slot);
+    }
+
+    // 同步高亮 1~10 列号栏（选中列、可落牌列、提示列）
+    if (this.dom.colHeaders) {
+      const nums = this.dom.colHeaders.children;
+      for (let c = 0; c < nums.length; c++) {
+        const active =
+          (this.selected &&
+            (this.selected.col === c ||
+              this.canDrop(this.columns[this.selected.col][this.selected.idx], c))) ||
+          (this.hintPair && (this.hintPair.fromCol === c || this.hintPair.toCol === c));
+        nums[c].classList.toggle('col-active', Boolean(active));
+      }
     }
 
     // 根据实际渲染宽度（包含强制横屏后的宽度！）决定卡片字号分级与间距

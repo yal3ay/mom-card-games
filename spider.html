@@ -108,27 +108,49 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
-    /* ===== 牌桌主区（专为 iPhone Air 420x912 榨干每一像素字号极限！） ===== */
-    .spider-table-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 2px 4px; gap: 4px; position: relative; }
+    /* ===== 牌桌主区（精致留边 + 1~10 列号栏 + 牌面严丝合缝绝不出框！） ===== */
+    .spider-table-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 6px 8px 4px; gap: 3px; position: relative; }
+    .spider-col-headers {
+      display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 3px; flex-shrink: 0; padding: 0 0 1px;
+    }
+    .spider-col-num {
+      text-align: center; font-size: 12px; font-weight: 900; line-height: 18px; height: 18px;
+      color: rgba(248, 228, 172, 0.82);
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid rgba(245, 204, 92, 0.22);
+      border-radius: 5px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .spider-col-num.col-active {
+      background: rgba(245, 204, 92, 0.34);
+      border-color: #ffe066;
+      color: #fff6c2;
+    }
     .spider-tableau {
       flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
-      gap: 2px; min-height: 0; overflow-y: auto; padding-bottom: 14px;
+      gap: 3px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 14px;
     }
     @media (min-width: 680px) {
-      .spider-table-wrap { padding: 8px 8px 6px; }
-      .spider-tableau { gap: 7px; }
+      .spider-table-wrap { padding: 8px 12px 6px; }
+      .spider-col-headers, .spider-tableau { gap: 7px; }
     }
+    body.force-landscape .spider-col-headers,
     body.force-landscape .spider-tableau { gap: 6px; }
     .spider-col {
-      position: relative; min-height: 115px; border-radius: 9px;
-      background: rgba(0,0,0,0.16); border: 1.5px dashed rgba(245,204,92,0.28);
+      position: relative; min-width: 0; min-height: 115px; border-radius: 7px;
+      background: rgba(0,0,0,0.16); border: 1px dashed rgba(245,204,92,0.3);
       transition: background 0.14s ease, border-color 0.14s ease;
     }
     .spider-col.target-highlight {
       background: rgba(245,204,92,0.24); border-color: #ffe066;
       box-shadow: inset 0 0 14px rgba(255, 224, 102, 0.35);
     }
-    .spider-card-item { position: absolute; left: 0; right: 0; width: 100%; aspect-ratio: 2.35 / 3.3; max-height: 146px; }
+    .spider-card-item {
+      position: absolute; left: 0; right: 0; width: 100%; max-width: 100%; min-width: 0;
+      box-sizing: border-box; overflow: hidden;
+      aspect-ratio: 2.35 / 3.3; max-height: 146px;
+    }
     .spider-card-item.just-landed { animation: spiderLand 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
     .spider-card-item.just-flipped { animation: spiderFlip 0.28s ease-out; }
     @keyframes spiderLand {
@@ -164,16 +186,16 @@
     .card-size-md .top-suit-svg { width: 19px; height: 19px; }
     .card-size-md .court-big-letter { font-size: 25px; }
 
-    /* iPhone Air 竖屏极限大字（每列约 40px 宽，字号拉满到 22px 零浪费！） */
-    .card-size-sm .spider-card-item { border-radius: 6px; aspect-ratio: 1.9 / 3.15; border-width: 1px; }
-    .card-size-sm .card-top-bar { padding: 2px 1px 0; justify-content: space-between; gap: 0; }
-    .card-size-sm .card-rank { font-size: 22px; font-weight: 900; letter-spacing: -0.08em; line-height: 1; }
-    .card-size-sm .card-rank.rank-ten { font-size: 18px; letter-spacing: -0.15em; transform: scaleX(0.84); }
-    .card-size-sm .top-suit-svg { width: 15px; height: 15px; }
-    .card-size-sm .card-body { padding: 0 1px 3px; }
-    .card-size-sm .center-suit-svg { width: 76%; max-width: 29px; }
-    .card-size-sm .court-medallion { width: 92%; height: 88%; border-width: 1px; border-radius: 4px; }
-    .card-size-sm .court-big-letter { font-size: 21px; font-weight: 900; }
+    /* 竖屏极限清晰字号（严丝合缝卡在列框内，绝不跑出边线！） */
+    .card-size-sm .spider-card-item { border-radius: 5px; aspect-ratio: 1.95 / 3.15; border-width: 1px; }
+    .card-size-sm .card-top-bar { padding: 2px 1.5px 0; justify-content: space-between; gap: 0; max-width: 100%; overflow: hidden; }
+    .card-size-sm .card-rank { font-size: 18px; font-weight: 900; letter-spacing: -0.06em; line-height: 1; flex-shrink: 1; }
+    .card-size-sm .card-rank.rank-ten { font-size: 15px; letter-spacing: -0.14em; transform: scaleX(0.84); transform-origin: left center; }
+    .card-size-sm .top-suit-svg { width: 13px; height: 13px; flex-shrink: 0; }
+    .card-size-sm .card-body { padding: 0 1px 2px; }
+    .card-size-sm .center-suit-svg { width: 70%; max-width: 24px; }
+    .card-size-sm .court-medallion { width: 90%; height: 86%; border-width: 1px; border-radius: 4px; }
+    .card-size-sm .court-big-letter { font-size: 18px; font-weight: 900; }
     .card-size-sm .court-suit-svg { display: none; }
 
     /* ===== 底部单手大拇指操作栏（无缝贴底，零多余留白） ===== */
@@ -263,6 +285,18 @@
 
       <!-- 10 列牌桌主舞台 -->
       <div class="spider-table-wrap">
+        <div class="spider-col-headers" id="spider-col-headers">
+          <div class="spider-col-num">1</div>
+          <div class="spider-col-num">2</div>
+          <div class="spider-col-num">3</div>
+          <div class="spider-col-num">4</div>
+          <div class="spider-col-num">5</div>
+          <div class="spider-col-num">6</div>
+          <div class="spider-col-num">7</div>
+          <div class="spider-col-num">8</div>
+          <div class="spider-col-num">9</div>
+          <div class="spider-col-num">10</div>
+        </div>
         <div class="spider-tableau" id="spider-tableau"></div>
         <div class="fx-callout hidden" id="spider-fx-callout"></div>
       </div>
@@ -306,6 +340,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=24"></script>
+  <script type="module" src="./js/spider-page.js?v=25"></script>
 </body>
 </html>
