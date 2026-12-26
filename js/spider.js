@@ -36,7 +36,7 @@ export class SpiderGame {
     this.replayMode = 'player'; // 'player' | 'master'
     this.isReplaying = false;
     this.replayPaused = false;
-    this.replaySpeed = 4; // 2x / 4x / 8x 倍速回放
+    this.replaySpeed = 1; // 0.5x(慢放) / 1x(舒适) / 2x(轻快) / 4x(极速)
     this.replayIdx = 0;
     this.replayTimer = null;
     this.postWinSnapshot = null;
@@ -2353,7 +2353,7 @@ export class SpiderGame {
   }
 
   cycleReplaySpeed() {
-    const speeds = [2, 4, 8];
+    const speeds = [0.5, 1, 2, 4];
     const next = speeds[(speeds.indexOf(this.replaySpeed) + 1) % speeds.length];
     this.replaySpeed = next;
     this._syncReplayUI();
@@ -2386,6 +2386,7 @@ export class SpiderGame {
     }
 
     this.replayMode = mode;
+    this.replaySpeed = mode === 'master' ? 1 : 2;
     this.activeReplayLog = log;
     this.isReplaying = true;
     this.replayPaused = false;
@@ -2499,7 +2500,8 @@ export class SpiderGame {
     }
 
     const action = this.activeReplayLog[this.replayIdx++];
-    const baseDelay = this.replaySpeed === 8 ? 55 : this.replaySpeed === 4 ? 105 : 195;
+    const baseDelay =
+      this.replaySpeed === 0.5 ? 960 : this.replaySpeed === 1 ? 540 : this.replaySpeed === 2 ? 290 : 140;
     let extraDelay = 0;
 
     if (action.type === 'move') {
@@ -2538,7 +2540,8 @@ export class SpiderGame {
           const sdy = srcRect.top - dstRect.top;
           const dx = isRot ? sdy : sdx;
           const dy = isRot ? -sdx : sdy;
-          const dur = this.replaySpeed === 8 ? 55 : this.replaySpeed === 4 ? 90 : 155;
+          const dur =
+            this.replaySpeed === 0.5 ? 420 : this.replaySpeed === 1 ? 280 : this.replaySpeed === 2 ? 180 : 95;
 
           destItems.forEach((el, i) => {
             el.style.transition = 'none';
@@ -2561,7 +2564,7 @@ export class SpiderGame {
 
       if (completedNow > 0) {
         const cascadeMs = this.animateSuitCollectCascade(collectedBatches, {
-          fast: true,
+          fast: this.replaySpeed >= 2,
           onFinalLand: () => {
             if (this.completedSuits.length === 8) {
               audio.playImpactBoom(true);
@@ -2573,7 +2576,7 @@ export class SpiderGame {
             }
           }
         });
-        extraDelay = Math.max(420, cascadeMs + 140);
+        extraDelay = Math.max(480, cascadeMs + 180);
       } else {
         audio.playDealSnap(toCol);
       }
@@ -2595,16 +2598,16 @@ export class SpiderGame {
       fx.hapticTick();
       if (completedNow > 0) {
         const cascadeMs = this.animateSuitCollectCascade(collectedBatches, {
-          fast: true,
+          fast: this.replaySpeed >= 2,
           onFinalLand: () => {
             audio.playImpactBoom(false);
             fx.tractorExplosion();
             this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
           }
         });
-        extraDelay = Math.max(420, cascadeMs + 140);
+        extraDelay = Math.max(480, cascadeMs + 180);
       } else {
-        extraDelay = 160;
+        extraDelay = this.replaySpeed <= 1 ? 360 : 200;
       }
     }
 
