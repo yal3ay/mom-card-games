@@ -207,22 +207,22 @@
     /* 极限超大字号分级（iPhone Air 横屏 84px 列宽 -> 32px 巨字；竖屏 40px 列宽 -> 22px 极限大字！） */
     .card-size-lg .card-top-bar { padding: 3px 5px 1px; }
     .card-size-lg .card-rank { font-size: 32px; font-weight: 900; }
-    .card-size-lg .card-rank.rank-ten { font-size: 27px; letter-spacing: -0.12em; }
+    .card-size-lg .card-rank.rank-ten { font-size: 32px; letter-spacing: -0.11em; transform: scaleX(0.78); transform-origin: left center; display: inline-block; }
     .card-size-lg .top-suit-svg { width: 25px; height: 25px; }
     .card-size-lg .court-big-letter { font-size: 32px; }
     .card-size-lg .center-suit-svg { width: 64%; max-width: 48px; }
 
     .card-size-md .card-top-bar { padding: 2px 3px 1px; }
     .card-size-md .card-rank { font-size: 26px; font-weight: 900; }
-    .card-size-md .card-rank.rank-ten { font-size: 22px; letter-spacing: -0.12em; }
+    .card-size-md .card-rank.rank-ten { font-size: 26px; letter-spacing: -0.11em; transform: scaleX(0.78); transform-origin: left center; display: inline-block; }
     .card-size-md .top-suit-svg { width: 19px; height: 19px; }
     .card-size-md .court-big-letter { font-size: 25px; }
 
-    /* 竖屏极限清晰字号（严丝合缝卡在列框内，绝不跑出边线！） */
+    /* 竖屏极限清晰字号（10 与 2~9/J/Q/K 等高统一，严丝合缝绝不出框！） */
     .card-size-sm .spider-card-item { border-radius: 5px; aspect-ratio: 1.95 / 3.15; border-width: 1px; }
     .card-size-sm .card-top-bar { padding: 2px 1.5px 0; justify-content: space-between; gap: 0; max-width: 100%; overflow: hidden; }
     .card-size-sm .card-rank { font-size: 18px; font-weight: 900; letter-spacing: -0.06em; line-height: 1; flex-shrink: 1; }
-    .card-size-sm .card-rank.rank-ten { font-size: 15px; letter-spacing: -0.14em; transform: scaleX(0.84); transform-origin: left center; }
+    .card-size-sm .card-rank.rank-ten { font-size: 18px; letter-spacing: -0.12em; transform: scaleX(0.76); transform-origin: left center; display: inline-block; }
     .card-size-sm .top-suit-svg { width: 13px; height: 13px; flex-shrink: 0; }
     .card-size-sm .card-body { padding: 0 1px 2px; }
     .card-size-sm .center-suit-svg { width: 70%; max-width: 24px; }
