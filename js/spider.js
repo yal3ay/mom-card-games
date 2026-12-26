@@ -45,6 +45,9 @@ export class SpiderGame {
     this.history = [];
     this.selected = null; // { col, idx }
     this.hintPair = null; // { fromCol, fromIdx, toCol }
+    this.pendingHintCombo = null;
+    this.pendingHintTimer = null;
+    this.autoComboRunning = false;
     this.dragState = null;
 
     this.records = { bestScore: 0, bestSec: 0, wins: 0, streak: 0 };
@@ -62,6 +65,7 @@ export class SpiderGame {
       timer: document.getElementById('spider-timer'),
       tipBanner: document.getElementById('spider-tip-banner'),
       dashTier: document.getElementById('spider-dash-tier'),
+      hintBtn: document.getElementById('spider-btn-hint'),
       diffPills: document.getElementById('spider-difficulty-pills'),
       thumbBar: document.getElementById('spider-thumb-bar'),
       replayBar: document.getElementById('spider-replay-bar'),
@@ -931,6 +935,7 @@ export class SpiderGame {
     this.postWinSnapshot = null;
     this.selected = null;
     this.hintPair = null;
+    this._clearPendingHintCombo();
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     this.initialDealSnapshot = this.snapshot();
     this.startTimer();
@@ -1003,6 +1008,7 @@ export class SpiderGame {
     this.postWinSnapshot = null;
     this.selected = null;
     this.hintPair = null;
+    this._clearPendingHintCombo();
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     this.startTimer();
     this.updateDifficultyBanner();
@@ -1432,6 +1438,7 @@ export class SpiderGame {
     this.score = Math.max(0, this.score - 1);
     this.selected = null;
     this.hintPair = null;
+    if (!this.autoComboRunning) this._clearPendingHintCombo();
     this.lastAnim = {
       landedCol: skipFlight ? toCol : -1,
       landedStart: destBeforeLen,
@@ -1749,6 +1756,7 @@ export class SpiderGame {
     }
     this.selected = null;
     this.hintPair = null;
+    this._clearPendingHintCombo();
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     audio.speak('发牌啦', 'sp_deal');
     this.checkCompletedRuns();
@@ -1878,92 +1886,238 @@ export class SpiderGame {
     }
     this.selected = null;
     this.hintPair = null;
+    this._clearPendingHintCombo();
     audio.playCardTap();
     this.saveState();
     this.render();
     this.ui.showToast('已为您撤回上一步');
   }
 
-  showHint() {
-    this.hintCount++;
-    let best = null;
-    let bestWeight = -999;
+  _clearPendingHintCombo() {
+    this.pendingHintCombo = null;
+    clearTimeout(this.pendingHintTimer);
+    this.pendingHintTimer = null;
+    if (this.dom.hintBtn) {
+      this.dom.hintBtn.innerHTML =
+        '<svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>提示';
+    }
+  }
 
-    for (let fromCol = 0; fromCol < 10; fromCol++) {
-      const col = this.columns[fromCol];
-      if (!col.length) continue;
+  /**
+   * 大师级多步连招搜索引擎（前瞻 6 步束搜索，绝不偷看暗牌！）：
+   * 专门帮玩家在卡关时找出 2~5 步精妙连招（如：借空列倒腾 → 拆串 → 翻暗牌 / 腾空列 / 收整副牌）
+   */
+  planMasterHintCombo(maxDepth = 6, beamWidth = 8) {
+    const baseCols = this.columns.map((col) =>
+      col.map((c) => (c.faceUp ? { ...c } : { id: c.id, suit: 'hidden', rank: 0, faceUp: false }))
+    );
+    const baseEval = this._solverEvalBoard(baseCols, 0, this.stock.length);
+    const baseEmpties = baseCols.filter((c) => c.length === 0).length;
 
-      let runStart = col.length - 1;
-      while (
-        runStart > 0 &&
-        col[runStart - 1].faceUp &&
-        col[runStart - 1].suit === col[runStart].suit &&
-        col[runStart - 1].rank === col[runStart].rank + 1
-      ) {
-        runStart--;
+    let beam = [
+      {
+        cols: baseCols,
+        completed: 0,
+        flipped: 0,
+        emptiesGained: 0,
+        steps: [],
+        score: baseEval
       }
+    ];
+    const seen = new Set([this._solverStateSig(baseCols, 0)]);
+    let bestNode = null;
+    let bestGain = 12;
 
-      for (let startIdx = runStart; startIdx < col.length; startIdx++) {
-        const moving = col[startIdx];
-        const below = startIdx > 0 ? col[startIdx - 1] : null;
-        const exposesFaceDown = below && !below.faceUp;
-        const clearsColumn = startIdx === 0;
-        const splitsSameSuit = below && below.faceUp && below.suit === moving.suit && below.rank === moving.rank + 1;
-        const alreadyOnSameRankParent = below && below.faceUp && below.rank === moving.rank + 1;
+    for (let depth = 0; depth < maxDepth; depth++) {
+      const nextList = [];
+      for (const st of beam) {
+        if (st.flipped > 0 || st.completed > 0) continue;
+        const cols = st.cols;
+        const cands = [];
 
-        for (let toCol = 0; toCol < 10; toCol++) {
-          if (toCol === fromCol) continue;
-          const dest = this.columns[toCol];
+        for (let fc = 0; fc < 10; fc++) {
+          const col = cols[fc];
+          if (!col.length) continue;
+          const runLen = this.sameSuitChainLength(col);
+          const runStart = col.length - runLen;
 
-          if (dest.length === 0) {
-            if (clearsColumn) continue;
-            let weight = exposesFaceDown ? 65 : 22;
-            if (splitsSameSuit) weight -= 18;
-            if (weight > bestWeight) {
-              bestWeight = weight;
-              best = { fromCol, fromIdx: startIdx, toCol };
+          for (let idx = runStart; idx < col.length; idx++) {
+            const mv = col[idx];
+            if (!mv.faceUp) continue;
+            const below = idx > 0 ? col[idx - 1] : null;
+            const exp = below && !below.faceUp;
+            const clears = idx === 0;
+            const splitsSame = idx > runStart;
+            const onAnyParent = below && below.faceUp && below.rank === mv.rank + 1;
+
+            for (let tc = 0; tc < 10; tc++) {
+              if (tc === fc) continue;
+              const dest = cols[tc];
+              if (!dest.length) {
+                if (clears) continue;
+                let sc = exp ? 165 : splitsSame ? 12 : 52;
+                if (mv.rank === 13 && !splitsSame) sc += 65;
+                if (!splitsSame && below && below.faceUp) {
+                  for (let k = 0; k < 10; k++) {
+                    if (k === fc || k === tc || !cols[k].length) continue;
+                    const kt = cols[k][cols[k].length - 1];
+                    if (kt.faceUp && kt.suit === below.suit && (kt.rank === below.rank + 1 || kt.rank === below.rank - 1)) {
+                      sc += 110;
+                      break;
+                    }
+                  }
+                }
+                cands.push({ fc, idx, tc, sc });
+                continue;
+              }
+              const top = dest[dest.length - 1];
+              if (!top.faceUp || top.rank !== mv.rank + 1) continue;
+              const same = top.suit === mv.suit;
+              if (splitsSame && !same) continue;
+              if (!same && onAnyParent && !exp && !clears) continue;
+
+              let sc = same ? 175 : 34;
+              if (exp) sc += 135;
+              if (clears) sc += 160;
+              if (same) {
+                const newLen = this.sameSuitChainLength(dest) + (col.length - idx);
+                sc += newLen * 14;
+                if (splitsSame) {
+                  if (newLen <= runLen) continue;
+                  sc -= 18;
+                }
+              }
+              cands.push({ fc, idx, tc, sc });
             }
-            continue;
-          }
-
-          const top = dest[dest.length - 1];
-          if (!top.faceUp || top.rank !== moving.rank + 1) continue;
-
-          const sameSuit = top.suit === moving.suit;
-          if (!sameSuit && alreadyOnSameRankParent && !exposesFaceDown) continue;
-          if (splitsSameSuit && !sameSuit) continue;
-
-          let weight = sameSuit ? 100 : 30;
-          if (exposesFaceDown) weight += 60;
-          if (clearsColumn) weight += 45;
-          if (splitsSameSuit) {
-            const srcChain = col.length - runStart;
-            const dstChain = this.sameSuitChainLength(dest) + (col.length - startIdx);
-            if (dstChain <= srcChain) continue;
-            weight -= 25;
-          }
-          if (sameSuit) weight += this.sameSuitChainLength(dest) * 5;
-
-          if (weight > bestWeight) {
-            bestWeight = weight;
-            best = { fromCol, fromIdx: startIdx, toCol };
           }
         }
+
+        cands.sort((a, b) => b.sc - a.sc);
+        for (const mv of cands.slice(0, 5)) {
+          const nc = cols.map((c) => c.map((x) => ({ ...x })));
+          nc[mv.tc].push(...nc[mv.fc].splice(mv.idx));
+          let flippedNow = 0;
+          if (nc[mv.fc].length && !nc[mv.fc][nc[mv.fc].length - 1].faceUp) {
+            flippedNow = 1;
+          }
+          const compNow = this._solverClearAll(nc);
+          const totalComp = st.completed + compNow;
+          const totalFlipped = st.flipped + flippedNow;
+          const curEmpties = nc.filter((c) => c.length === 0).length;
+          const emptiesGained = Math.max(0, curEmpties - baseEmpties);
+
+          const sig = this._solverStateSig(nc, totalFlipped);
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+
+          const newSteps = st.steps.concat([{ fromCol: mv.fc, fromIdx: mv.idx, toCol: mv.tc }]);
+          const ev =
+            this._solverEvalBoard(nc, totalComp, this.stock.length) +
+            totalFlipped * 220 -
+            newSteps.length * 10;
+          const gain = ev - baseEval;
+          const node = {
+            cols: nc,
+            completed: totalComp,
+            flipped: totalFlipped,
+            emptiesGained,
+            steps: newSteps,
+            score: ev
+          };
+          if (gain > bestGain) {
+            bestGain = gain;
+            bestNode = node;
+          }
+          nextList.push(node);
+        }
       }
+      if (!nextList.length) break;
+      nextList.sort((a, b) => b.score - a.score);
+      beam = nextList.slice(0, beamWidth);
     }
 
-    if (best) {
-      this.hintPair = best;
+    if (!bestNode || !bestNode.steps.length) return null;
+    const steps = bestNode.steps.slice(0, 5);
+    let summary = '理顺同花色连串';
+    if (bestNode.completed > 0) summary = '一举收齐整副牌！';
+    else if (bestNode.emptiesGained > 0) summary = '腾出关键空列！';
+    else if (bestNode.flipped > 0) summary = '连招翻开暗牌！';
+    return { steps, summary };
+  }
+
+  executeMasterHintCombo(steps) {
+    if (!steps || !steps.length || this.autoComboRunning) return;
+    this._clearPendingHintCombo();
+    this.autoComboRunning = true;
+    document.body.classList.add('replaying-mode');
+
+    let i = 0;
+    const runNext = () => {
+      if (i >= steps.length) {
+        this.autoComboRunning = false;
+        document.body.classList.remove('replaying-mode');
+        return;
+      }
+      const st = steps[i++];
+      if (
+        !this.columns[st.fromCol] ||
+        st.fromIdx >= this.columns[st.fromCol].length ||
+        !this.isMovableRun(st.fromCol, st.fromIdx) ||
+        !this.canDrop(this.columns[st.fromCol][st.fromIdx], st.toCol)
+      ) {
+        this.autoComboRunning = false;
+        document.body.classList.remove('replaying-mode');
+        return;
+      }
+      this.executeMove(st.fromCol, st.fromIdx, st.toCol, false);
+      if (i < steps.length) {
+        setTimeout(runNext, 265);
+      } else {
+        setTimeout(() => {
+          this.autoComboRunning = false;
+          document.body.classList.remove('replaying-mode');
+        }, 220);
+      }
+    };
+    runNext();
+  }
+
+  showHint() {
+    if (this.isReplaying || this.autoComboRunning) return;
+
+    // 第二次点「提示」：直接“啪啪啪啪”自动把大师规划好的整套连招打出来！
+    if (this.pendingHintCombo && this.pendingHintCombo.length > 0) {
+      const steps = this.pendingHintCombo;
+      this.executeMasterHintCombo(steps);
+      return;
+    }
+
+    this.hintCount++;
+    const combo = this.planMasterHintCombo(6, 8);
+
+    if (combo && combo.steps.length > 0) {
+      const first = combo.steps[0];
+      this.hintPair = first;
+      this.pendingHintCombo = combo.steps;
+      clearTimeout(this.pendingHintTimer);
+      this.pendingHintTimer = setTimeout(() => this._clearPendingHintCombo(), 8000);
+
       audio.playCardTap();
-      const card = this.columns[best.fromCol][best.fromIdx];
+      const card = this.columns[first.fromCol][first.fromIdx];
       const suitName = SUIT_INFO[card.suit]?.name || '';
       const rankTxt = card.rank === 1 ? 'A' : card.rank === 11 ? 'J' : card.rank === 12 ? 'Q' : card.rank === 13 ? 'K' : card.rank;
-      const msg = `第${best.fromCol + 1}列 ${suitName}${rankTxt} → 第${best.toCol + 1}列`;
-      this.ui.showToast(msg);
-      audio.speak(msg, 'sp_hint_move');
+
+      if (combo.steps.length >= 2) {
+        if (this.dom.hintBtn) this.dom.hintBtn.textContent = `走${combo.steps.length}步`;
+        this.ui.showToast(`大师 ${combo.steps.length} 步连招（${combo.summary}）再点“走${combo.steps.length}步”自动啪啪连走！`);
+      } else {
+        if (this.dom.hintBtn) this.dom.hintBtn.textContent = '帮走';
+        this.ui.showToast(`第${first.fromCol + 1}列 ${suitName}${rankTxt} → 第${first.toCol + 1}列（再点自动走）`);
+      }
+      audio.speak('给你标好走法啦', 'sp_hint_move');
       this.render();
     } else if (this.stock.length >= 10) {
-      const msg = '当前没有可移的牌，点右下角发牌吧';
+      const msg = '当前没有更优移牌，点右下角发牌吧';
       this.ui.showToast(msg);
       audio.speak(msg, 'sp_hint_deal');
       this.dom.stockBtn.classList.add('hint-glow');
