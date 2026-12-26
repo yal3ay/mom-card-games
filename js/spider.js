@@ -6,7 +6,7 @@
  */
 
 import { audio } from './audio.js?v=26';
-import { createCardElement, SUIT_INFO } from './cards.js?v=2';
+import { createCardElement, SUIT_INFO } from './cards.js?v=27';
 import { careerStats } from './stats.js?v=15';
 import { fx } from './fx.js?v=19';
 
@@ -124,7 +124,7 @@ export class SpiderGame {
         this.newGame(4);
       } else {
         this.updateDiffPills();
-        this.updatePuzzleBadge();
+        this.updateDifficultyBanner();
         this.render();
       }
     } else {
@@ -132,12 +132,24 @@ export class SpiderGame {
     }
   }
 
+  updateDifficultyBanner() {
+    if (!this.dom.tipBanner) return;
+    const suitTxt = this.suitsCount === 4 ? '四花色' : this.suitsCount === 2 ? '双花色' : '单花色';
+    const tierTxt =
+      this.difficultyTier === '大师有解'
+        ? '大师级'
+        : this.difficultyTier === '硬核有解'
+        ? '硬核级'
+        : this.difficultyTier === '进阶有解'
+        ? '进阶级'
+        : '轻松级';
+    const est = this.verifiedMoves || 140;
+    const tag = this.suitsCount === 4 ? ' · 实证必有解' : ' · 必有解';
+    this.dom.tipBanner.textContent = `${tierTxt}${suitTxt}${tag} · 预计约 ${est} 步通关`;
+  }
+
   updatePuzzleBadge() {
-    const el = document.getElementById('spider-puzzle-badge');
-    if (el) {
-      const label = this.difficultyTier || '实证有解';
-      el.textContent = this.puzzleId ? `${label} #${this.puzzleId}` : label;
-    }
+    this.updateDifficultyBanner();
   }
 
   updateDiffPills() {
@@ -853,9 +865,7 @@ export class SpiderGame {
     }
     fx.vibrate([15, 35, 15, 35, 20]);
     const modeLabel = suitsCount === 4 ? '四花色' : suitsCount === 2 ? '双花色' : '单花色';
-    if (this.dom.tipBanner) {
-      this.dom.tipBanner.textContent = `${modeLabel} · 拖拽或轻点移牌，同花色 K 到 A 自动收牌`;
-    }
+    this.updateDifficultyBanner();
     audio.speak(`${modeLabel}开局啦`, `sp_start_${suitsCount}`);
     this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
     this.saveState();
@@ -916,6 +926,7 @@ export class SpiderGame {
     this.hintPair = null;
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     this.startTimer();
+    this.updateDifficultyBanner();
     audio.playDeal();
     this.ui.showToast('已重置为同一副牌，再挑战一次吧！');
     this.saveState();
@@ -1762,9 +1773,9 @@ export class SpiderGame {
     }
 
     const isSmallCol = colW < 54;
-    const cardEstH = Math.min(148, Math.round(colW * (isSmallCol ? 1.65 : 1.4)));
-    const downStep = isSmallCol ? 9 : boardH < 360 ? 7 : 12;
-    const baseUpStep = isSmallCol ? 30 : boardH < 360 ? 28 : 38;
+    const cardEstH = Math.min(148, Math.round(colW * (isSmallCol ? 1.6 : 1.4)));
+    const downStep = isSmallCol ? 7 : boardH < 360 ? 6 : 10;
+    const baseUpStep = isSmallCol ? 22 : boardH < 360 ? 23 : 30;
 
     this.dom.tableau.innerHTML = '';
     for (let c = 0; c < 10; c++) {
@@ -1790,7 +1801,7 @@ export class SpiderGame {
       const needed = faceDownCount * downStep + Math.max(0, faceUpCount - 1) * baseUpStep;
       const upStep =
         needed > maxSpace && faceUpCount > 1
-          ? Math.max(isSmallCol ? 16 : 20, Math.floor((maxSpace - faceDownCount * downStep) / (faceUpCount - 1)))
+          ? Math.max(isSmallCol ? 15 : 18, Math.floor((maxSpace - faceDownCount * downStep) / (faceUpCount - 1)))
           : baseUpStep;
 
       let topOffset = 0;

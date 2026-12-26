@@ -79,14 +79,7 @@ export function createCardElement(card, opts = {}) {
 
   const label = RANK_LABELS[card.rank] || String(card.rank);
   const isTen = label === '10';
-  const isCourt = label === 'J' || label === 'Q' || label === 'K';
-
-  const bodyHtml = isCourt
-    ? `<div class="court-medallion">
-         <span class="court-big-letter">${label}</span>
-         ${suitSvg(card.suit, 'court-suit-svg')}
-       </div>`
-    : suitSvg(card.suit, 'center-suit-svg');
+  const bodyHtml = suitSvg(card.suit, 'center-suit-svg');
 
   el.innerHTML = `
     <div class="card-top-bar">

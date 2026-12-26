@@ -2,7 +2,7 @@
  * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
 import { audio } from './audio.js?v=26';
-import { SpiderGame } from './spider.js?v=26';
+import { SpiderGame } from './spider.js?v=27';
 import { ICONS } from './icons.js?v=12';
 import { fx } from './fx.js?v=19';
 
@@ -10,6 +10,9 @@ const FOUR_COLOR_KEY = 'mom_spider_four_color_v1';
 
 class SpiderStandaloneApp {
   constructor() {
+    if (window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches || window.matchMedia?.('(display-mode: fullscreen)').matches) {
+      document.documentElement.classList.add('ios-standalone');
+    }
     this.toastTimer = null;
     this.modalDismissible = true;
     this.forceLandscape = false;
