@@ -2,7 +2,7 @@
  * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
 import { audio } from './audio.js?v=31';
-import { SpiderGame } from './spider.js?v=32';
+import { SpiderGame } from './spider.js?v=34';
 import { ICONS } from './icons.js?v=12';
 import { fx } from './fx.js?v=31';
 

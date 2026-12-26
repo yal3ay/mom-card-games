@@ -6,7 +6,7 @@
  */
 
 import { audio } from './audio.js?v=31';
-import { createCardElement, SUIT_INFO } from './cards.js?v=27';
+import { createCardElement, suitSvg, SUIT_INFO } from './cards.js?v=27';
 import { careerStats } from './stats.js?v=15';
 import { fx } from './fx.js?v=31';
 
@@ -1592,6 +1592,37 @@ export class SpiderGame {
     return maxEndMs;
   }
 
+  getFoundationTemplate() {
+    if (this.suitsCount === 1) {
+      return ['spade', 'spade', 'spade', 'spade', 'spade', 'spade', 'spade', 'spade'];
+    }
+    if (this.suitsCount === 2) {
+      return ['spade', 'heart', 'spade', 'heart', 'spade', 'heart', 'spade', 'heart'];
+    }
+    return ['spade', 'heart', 'club', 'diamond', 'spade', 'heart', 'club', 'diamond'];
+  }
+
+  getFoundationSlotsState() {
+    const template = this.getFoundationTemplate();
+    const slots = template.map((suit) => ({ suit, filled: false }));
+    for (const s of this.completedSuits) {
+      let idx = slots.findIndex((sl) => !sl.filled && sl.suit === s);
+      if (idx === -1) idx = slots.findIndex((sl) => !sl.filled);
+      if (idx !== -1) {
+        slots[idx].filled = true;
+        slots[idx].suit = s;
+      }
+    }
+    return slots;
+  }
+
+  findNextFoundationSlotIndex(suit) {
+    const slots = this.getFoundationSlotsState();
+    let idx = slots.findIndex((sl) => !sl.filled && sl.suit === suit);
+    if (idx === -1) idx = slots.findIndex((sl) => !sl.filled);
+    return idx === -1 ? Math.min(7, this.completedSuits.length) : idx;
+  }
+
   checkCompletedRuns() {
     const collectedBatches = [];
     const colEls = this.dom.tableau?.querySelectorAll?.('.spider-col') || [];
@@ -1619,7 +1650,7 @@ export class SpiderGame {
             rect: domEl?.getBoundingClientRect ? domEl.getBoundingClientRect() : null
           });
         }
-        const slotIdx = this.completedSuits.length;
+        const slotIdx = this.findNextFoundationSlotIndex(suit);
         col.splice(start, 13);
         if (col.length > 0 && !col[col.length - 1].faceUp) {
           col[col.length - 1].faceUp = true;
@@ -2159,22 +2190,25 @@ export class SpiderGame {
     this.dom.dealsLeft.textContent = String(dealsLeft);
     this.dom.stockBtn.disabled = dealsLeft === 0;
 
-    // 渲染已收齐的 8 个槽位（未收齐时清晰标出 1~8）
+    // 渲染 8 个花色收牌槽位（未收齐显示精致花色暗纹，收齐后点亮成实色花色牌标！）
     this.dom.foundations.innerHTML = '';
+    const slotsState = this.getFoundationSlotsState();
+    const isFourColor = document.body.classList.contains('four-color-mode');
     for (let i = 0; i < 8; i++) {
       const slot = document.createElement('div');
       slot.className = 'foundation-slot';
-      const suit = this.completedSuits[i];
-      if (suit) {
+      const st = slotsState[i];
+      const suit = st.suit;
+      slot.innerHTML = suitSvg(suit, 'foundation-suit-svg');
+      if (st.filled) {
         const info = SUIT_INFO[suit];
         slot.classList.add('filled');
-        slot.style.color = info.color === 'red' ? '#d61c24' : '#111519';
-        slot.textContent = info.symbol;
+        if (isFourColor && suit === 'club') slot.style.color = '#137a3e';
+        else if (isFourColor && suit === 'diamond') slot.style.color = '#165cd1';
+        else slot.style.color = info.color === 'red' ? '#d61c24' : '#111519';
       } else {
-        slot.textContent = String(i + 1);
-        slot.style.color = '#f6d88b';
-        slot.style.fontSize = '13px';
-        slot.style.opacity = '0.45';
+        slot.style.color = suit === 'heart' || suit === 'diamond' ? '#f3b6a8' : '#e6d39c';
+        slot.style.opacity = '0.42';
       }
       this.dom.foundations.appendChild(slot);
     }
@@ -2444,7 +2478,7 @@ export class SpiderGame {
             });
           }
         }
-        const slotIdx = this.completedSuits.length;
+        const slotIdx = this.findNextFoundationSlotIndex(suit);
         col.splice(start, 13);
         if (col.length > 0 && !col[col.length - 1].faceUp) {
           col[col.length - 1].faceUp = true;
