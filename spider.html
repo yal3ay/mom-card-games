@@ -23,16 +23,6 @@
       overflow: hidden; overscroll-behavior: none; touch-action: none;
     }
     .modal-body { touch-action: pan-y; overscroll-behavior: contain; }
-    html.ios-standalone, html.ios-standalone body, html.ios-standalone #app {
-      height: 100vh !important;
-      height: 100lvh !important;
-    }
-    @media (display-mode: standalone), (display-mode: fullscreen) {
-      html, body, #app {
-        height: 100vh !important;
-        height: 100lvh !important;
-      }
-    }
     #screen-spider {
       display: flex;
       padding: 0;
@@ -235,10 +225,10 @@
     .card-size-sm .court-big-letter { font-size: 18px; font-weight: 900; }
     .card-size-sm .court-suit-svg { display: none; }
 
-    /* ===== 底部单手大拇指操作栏（无缝贴满屏幕底边，零半截色带） ===== */
+    /* ===== 底部单手大拇指操作栏（贴合 iPhone 真实可见底边，绝不被截断！） ===== */
     .spider-thumb-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 5px;
-      padding: 5px calc(8px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+      padding: 6px calc(8px + env(safe-area-inset-right, 0px)) 8px calc(8px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, #35180b 0%, #1a0b05 100%);
       border-top: 1.5px solid rgba(245, 204, 92, 0.58);
       flex-shrink: 0;
@@ -278,7 +268,7 @@
     .spider-replay-bar {
       position: relative;
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 10px calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+      padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, #2a1808 0%, #140903 100%);
       border-top: 2px solid #f5cc5c;
       box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
