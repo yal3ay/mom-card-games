@@ -851,12 +851,11 @@ export class SpiderGame {
       setTimeout(() => audio.playDeal(), i * 55);
     }
     fx.vibrate([15, 35, 15, 35, 20]);
-    const modeLabel = suitsCount === 4 ? '四花色大师局' : suitsCount === 2 ? '双花色进阶局' : '单花色轻松局';
+    const modeLabel = suitsCount === 4 ? '四花色' : suitsCount === 2 ? '双花色' : '单花色';
     if (this.dom.tipBanner) {
-      const antiEasyNote = suitsCount === 4 ? ' · 已排除简单局' : '';
-      this.dom.tipBanner.textContent = `局号 #${this.puzzleId} · ${this.difficultyTier}${antiEasyNote}（参考约 ${this.verifiedMoves} 步）`;
+      this.dom.tipBanner.textContent = `${modeLabel} · 拖拽或轻点移牌，同花色 K 到 A 自动收牌`;
     }
-    audio.speak(`${modeLabel}开局啦，本局已排除简单牌型且确定有解`);
+    audio.speak(`${modeLabel}开局啦`);
     this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
     this.saveState();
     this.render();

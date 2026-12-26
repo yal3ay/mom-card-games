@@ -6,16 +6,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="蜘蛛纸牌" />
-  <meta name="theme-color" content="#0b2f22" />
-  <title>蜘蛛纸牌 · 实证必有解智力版</title>
+  <meta name="theme-color" content="#47210e" />
+  <title>蜘蛛纸牌</title>
   <link rel="manifest" href="./spider-manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
   <link rel="icon" type="image/png" href="./assets/app-icon.png" />
   <link rel="stylesheet" href="./styles.css?v=16" />
   <style>
-    #app { max-width: none; }
+    html, body { height: 100%; width: 100%; background: #47210e; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; }
     #screen-spider {
       display: flex;
+      padding: 0;
       background:
         radial-gradient(ellipse at 50% 45%, rgba(245, 214, 120, 0.14) 0%, rgba(0, 0, 0, 0) 62%),
         url('./assets/table-felt.jpg') center/cover no-repeat,
@@ -31,10 +33,10 @@
     body.four-color-mode .playing-card.suit-club { color: #137a3e; }
     body.four-color-mode .playing-card.suit-diamond { color: #165cd1; }
 
-    /* ===== 顶部红木鎏金顶栏（兼容 iPhone 灵动岛/横屏左右安全区） ===== */
+    /* ===== 顶部红木鎏金顶栏（无缝延伸至灵动岛下方，零多余留白） ===== */
     .spider-hud {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: calc(7px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 7px calc(10px + env(safe-area-inset-left, 0px));
+      padding: calc(4px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 7px calc(10px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, #6b371b 0%, #47210e 65%, #2a1207 100%);
       border-bottom: 2px solid rgba(245, 204, 92, 0.72);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
@@ -47,10 +49,7 @@
     .spider-brand {
       display: flex; align-items: center; gap: 6px;
       font-size: 17px; font-weight: 900; color: #fff4c8; letter-spacing: 1px; white-space: nowrap;
-    }
-    .solvable-badge {
-      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800;
-      background: rgba(50, 180, 117, 0.28); border: 1px solid #7ee3a8; color: #c7ffe0;
+      flex-shrink: 0;
     }
     .mode-pills {
       display: inline-flex; background: rgba(0,0,0,0.36); border-radius: 10px; padding: 2px;
@@ -177,10 +176,10 @@
     .card-size-sm .court-big-letter { font-size: 21px; font-weight: 900; }
     .card-size-sm .court-suit-svg { display: none; }
 
-    /* ===== 底部单手大拇指操作栏 ===== */
+    /* ===== 底部单手大拇指操作栏（无缝贴底，零多余留白） ===== */
     .spider-thumb-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      padding: 8px calc(8px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, rgba(46, 22, 10, 0.94), rgba(26, 11, 5, 0.98));
       border-top: 2px solid rgba(245, 204, 92, 0.58);
       flex-shrink: 0;
@@ -232,11 +231,10 @@
 <body>
   <div id="app">
     <section id="screen-spider" class="screen active">
-      <!-- 顶部红木鎏金栏：标题 + 实证有解局号 + 难度 + 横屏切换 -->
+      <!-- 顶部红木鎏金栏：标题 + 难度 + 横屏切换 -->
       <header class="spider-hud">
         <div class="spider-brand">
           <span>蜘蛛纸牌</span>
-          <span class="solvable-badge" id="spider-puzzle-badge">验算有解</span>
         </div>
 
         <div class="mode-pills" id="spider-difficulty-pills">
@@ -260,7 +258,7 @@
           <span class="dash-found-label">收牌架</span>
           <div class="spider-foundations" id="spider-foundations"></div>
         </div>
-        <div class="spider-tip-banner" id="spider-tip-banner">每局均为可解牌型 · 支持拖拽与轻点飞牌</div>
+        <div class="spider-tip-banner" id="spider-tip-banner">拖拽或轻点移牌 · 同花色 K 到 A 自动收牌</div>
       </div>
 
       <!-- 10 列牌桌主舞台 -->
@@ -308,6 +306,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=23"></script>
+  <script type="module" src="./js/spider-page.js?v=24"></script>
 </body>
 </html>
