@@ -21,6 +21,10 @@ class AudioEngine {
     this.rainGain = null;
     this.stepIdx = 0;
     this.zhVoice = null;
+    this.voiceBuffers = new Map();
+    this.voiceLoading = new Map();
+    this.activeVoiceSource = null;
+    this.activeHtmlAudio = null;
     this.prefs = {
       music: true,
       musicStyle: 'piano',
@@ -75,6 +79,8 @@ class AudioEngine {
       if (this.prefs.music && !this.musicTimer && !this.rainNode) {
         this.startMusic();
       }
+      // 解锁后静默预热常用真人语音，后续零延迟发声
+      this.preloadVoices(['sp_deal', 'sp_hint_move', 'sp_suit_1', 'tr_trump_cut', 'tr_tractor']);
     };
 
     try {
@@ -521,7 +527,146 @@ class AudioEngine {
     osc.stop(now + 0.19);
   }
 
-  /* ================== 温柔中文语音播报 ================== */
+  /* ================== 真人神经网络配音引擎（优先播真人录音 MP3） ================== */
+  stopVoice() {
+    if (this.activeVoiceSource) {
+      try {
+        this.activeVoiceSource.stop();
+      } catch (_) {}
+      this.activeVoiceSource = null;
+    }
+    if (this.activeHtmlAudio) {
+      try {
+        this.activeHtmlAudio.pause();
+        this.activeHtmlAudio.currentTime = 0;
+      } catch (_) {}
+      this.activeHtmlAudio = null;
+    }
+  }
+
+  _loadVoiceBuffer(clipId) {
+    if (this.voiceBuffers.has(clipId)) return Promise.resolve(this.voiceBuffers.get(clipId));
+    if (this.voiceLoading.has(clipId)) return this.voiceLoading.get(clipId);
+    const ctx = this.ensureContext();
+    if (!ctx || typeof fetch !== 'function') return Promise.resolve(null);
+
+    const url = `./assets/voices/${clipId}.mp3`;
+    const p = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => {
+        if (!buf) return null;
+        return new Promise((resolve) => {
+          const done = (decoded) => {
+            if (decoded) this.voiceBuffers.set(clipId, decoded);
+            resolve(decoded || null);
+          };
+          try {
+            const ret = ctx.decodeAudioData(buf, done, () => resolve(null));
+            if (ret && typeof ret.then === 'function') ret.then(done).catch(() => resolve(null));
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      })
+      .catch(() => null)
+      .finally(() => this.voiceLoading.delete(clipId));
+
+    this.voiceLoading.set(clipId, p);
+    return p;
+  }
+
+  preloadVoices(clipIds = []) {
+    if (!this.prefs.voice || typeof fetch !== 'function') return;
+    clipIds.forEach((id) => {
+      if (!this.voiceBuffers.has(id)) this._loadVoiceBuffer(id);
+    });
+  }
+
+  playVoice(clipId) {
+    if (!this.prefs.voice || !clipId) return false;
+    this.stopVoice();
+    const ctx = this.ensureContext();
+    const playBuf = (buffer) => {
+      if (!buffer || !this.prefs.voice) return;
+      this.stopVoice();
+      const c = this.ensureContext();
+      if (!c) return;
+      try {
+        const src = c.createBufferSource();
+        src.buffer = buffer;
+        const gain = c.createGain();
+        gain.gain.value = 1.25;
+        src.connect(gain);
+        gain.connect(c.destination);
+        this.activeVoiceSource = src;
+        src.onended = () => {
+          if (this.activeVoiceSource === src) this.activeVoiceSource = null;
+        };
+        src.start(0);
+      } catch (_) {}
+    };
+
+    if (ctx && this.voiceBuffers.has(clipId)) {
+      playBuf(this.voiceBuffers.get(clipId));
+      return true;
+    }
+
+    if (ctx && typeof fetch === 'function') {
+      this._loadVoiceBuffer(clipId).then((buf) => {
+        if (buf) {
+          playBuf(buf);
+        } else {
+          this._playVoiceHtmlFallback(clipId);
+        }
+      });
+      return true;
+    }
+
+    this._playVoiceHtmlFallback(clipId);
+    return true;
+  }
+
+  _playVoiceHtmlFallback(clipId) {
+    if (typeof Audio === 'undefined') return;
+    try {
+      this.stopVoice();
+      const el = new Audio(`./assets/voices/${clipId}.mp3`);
+      el.volume = 1.0;
+      this.activeHtmlAudio = el;
+      el.play().catch(() => {});
+    } catch (_) {}
+  }
+
+  matchHumanClip(text) {
+    if (!text) return null;
+    if (/四花色开局/.test(text)) return 'sp_start_4';
+    if (/双花色开局/.test(text)) return 'sp_start_2';
+    if (/单花色开局/.test(text)) return 'sp_start_1';
+    if (/发牌啦/.test(text)) return 'sp_deal';
+    if (/8副牌全部收齐|大获全胜/.test(text)) return 'sp_win';
+    const mSuit = text.match(/收齐第([1-7])副/);
+    if (mSuit) return `sp_suit_${mSuit[1]}`;
+    if (/建议把第\d+列/.test(text)) return 'sp_hint_move';
+    if (/没有可移的牌|发牌吧/.test(text)) return 'sp_hint_deal';
+    if (/死胡同|悔牌退回/.test(text)) return 'sp_deadend';
+
+    // 拖拉机真人配音映射
+    if (/新一局开始/.test(text)) return 'tr_new_round';
+    if (/妈妈坐庄.*扣底/.test(text)) return 'tr_bury_start';
+    if (/扣底完成.*妈妈先出/.test(text)) return 'tr_bury_done';
+    if (/出拖拉机/.test(text)) return 'tr_tractor';
+    if (/主牌杀/.test(text)) return 'tr_trump_cut';
+    if (/大王管上|出大王/.test(text)) return 'tr_big_joker';
+    if (/甩牌被压/.test(text)) return 'tr_throw_fail';
+    if (/甩牌/.test(text)) return 'tr_throw';
+    if (/出对子/.test(text)) return 'tr_pair';
+    if (/帮妈妈选好|点出牌就行/.test(text)) return 'tr_hint';
+    if (/恭喜妈妈赢/.test(text)) return 'tr_win';
+    if (/没关系.*继续加油/.test(text)) return 'tr_lose';
+    return null;
+  }
+
+  /* ================== 温柔中文语音播报（优先真人配音） ================== */
   initSpeechVoice() {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const pick = () => {
@@ -536,9 +681,15 @@ class AudioEngine {
     window.speechSynthesis.onvoiceschanged = pick;
   }
 
-  speak(text) {
-    if (!this.prefs.voice || !text) return;
-    // 在原生安卓 App 里直接调用系统中文语音播报（最稳定）
+  speak(text, explicitClipId = null) {
+    if (!this.prefs.voice) return;
+    const clipId = explicitClipId || this.matchHumanClip(text);
+    if (clipId) {
+      this.playVoice(clipId);
+      return;
+    }
+    if (!text) return;
+    // 在原生安卓 App 里直接调用系统中文语音播报（仅兜底极少数动态提示）
     if (typeof window !== 'undefined' && window.AndroidVoice && typeof window.AndroidVoice.speak === 'function') {
       try {
         window.AndroidVoice.speak(text);
@@ -548,7 +699,6 @@ class AudioEngine {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       const synth = window.speechSynthesis;
-      // 修复安卓 Chrome 同步 cancel()+speak() 导致静音吞词的著名 bug
       if (synth.speaking || synth.pending) {
         synth.cancel();
       }

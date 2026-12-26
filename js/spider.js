@@ -5,7 +5,7 @@
  * - 支持单花色 / 双花色 / 四花色、无限悔牌、拆牌智能提示、本地存档
  */
 
-import { audio } from './audio.js?v=19';
+import { audio } from './audio.js?v=26';
 import { createCardElement, SUIT_INFO } from './cards.js?v=2';
 import { careerStats } from './stats.js?v=15';
 import { fx } from './fx.js?v=19';
@@ -856,7 +856,7 @@ export class SpiderGame {
     if (this.dom.tipBanner) {
       this.dom.tipBanner.textContent = `${modeLabel} · 拖拽或轻点移牌，同花色 K 到 A 自动收牌`;
     }
-    audio.speak(`${modeLabel}开局啦`);
+    audio.speak(`${modeLabel}开局啦`, `sp_start_${suitsCount}`);
     this.ui.announceRewardExtras?.(careerStats.recordPlayStarted());
     this.saveState();
     this.render();
@@ -1416,7 +1416,7 @@ export class SpiderGame {
         try {
           audio.playImpactBoom(true);
           setTimeout(() => audio.playWin(), 240);
-          audio.speak('太厉害了，8副牌全部收齐，大获全胜！');
+          audio.speak('太厉害了，8副牌全部收齐，大获全胜！', 'sp_win');
           fx.fireworksShow();
         } catch (_) {}
         this.showCallout('全 胜 通 关！');
@@ -1447,7 +1447,7 @@ export class SpiderGame {
         audio.playImpactBoom(true);
         fx.tractorExplosion();
         this.showCallout(`收齐第 ${this.completedSuits.length} 副！+100`);
-        audio.speak(`太棒了，收齐第${this.completedSuits.length}副牌！`);
+        audio.speak(`太棒了，收齐第${this.completedSuits.length}副牌！`, `sp_suit_${this.completedSuits.length}`);
         this.ui.showToast(`收齐第 ${this.completedSuits.length}/8 副牌！+100 分`);
       }
     }
@@ -1483,7 +1483,7 @@ export class SpiderGame {
     this.selected = null;
     this.hintPair = null;
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
-    audio.speak('发牌啦');
+    audio.speak('发牌啦', 'sp_deal');
     this.checkCompletedRuns();
     this.saveState();
     this.render();
@@ -1689,18 +1689,18 @@ export class SpiderGame {
       const rankTxt = card.rank === 1 ? 'A' : card.rank === 11 ? 'J' : card.rank === 12 ? 'Q' : card.rank === 13 ? 'K' : card.rank;
       const msg = `建议把第${best.fromCol + 1}列的${suitName}${rankTxt}移到第${best.toCol + 1}列`;
       this.dom.tipBanner.textContent = msg;
-      audio.speak(msg);
+      audio.speak(msg, 'sp_hint_move');
       this.render();
     } else if (this.stock.length >= 10) {
       const msg = '当前没有可移的牌，点右下角发牌吧';
       this.ui.showToast(msg);
-      audio.speak(msg);
+      audio.speak(msg, 'sp_hint_deal');
       this.dom.stockBtn.classList.add('hint-glow');
       setTimeout(() => this.dom.stockBtn.classList.remove('hint-glow'), 2200);
     } else {
-      const msg = `当前分支已无路可走——本局 #${this.puzzleId || ''} 经实证 100% 有解！点“悔牌”换个思路，或点“重玩本局”重新攻关！`;
+      const msg = '当前走法已无路可走——本局一定有解！点“悔牌”退几步换个思路，或点“重玩本局”重新攻关！';
       this.ui.showToast(msg);
-      audio.speak('当前走法进入死胡同，但本局一定有解，点悔牌退回几步换个思路吧');
+      audio.speak(msg, 'sp_deadend');
     }
   }
 

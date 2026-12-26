@@ -2,8 +2,8 @@
  * 《妈妈的拖拉机》主控（极简大字、一进就玩、荣誉激励、多风格音乐）
  */
 
-import { audio } from './audio.js?v=19';
-import { TractorGame } from './tractor.js?v=19';
+import { audio } from './audio.js?v=26';
+import { TractorGame } from './tractor.js?v=26';
 import { careerStats, MEDALS } from './stats.js?v=15';
 import { ICONS } from './icons.js?v=12';
 import { fx } from './fx.js?v=19';

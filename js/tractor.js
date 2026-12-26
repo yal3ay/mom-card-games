@@ -4,7 +4,7 @@
  * 逆时针出牌顺序：0 -> 3 -> 2 -> 1 -> 0
  */
 
-import { audio } from './audio.js?v=19';
+import { audio } from './audio.js?v=26';
 import { createCardElement, cardPointValue, suitSvg, SUIT_INFO, RANK_LABELS } from './cards.js?v=2';
 import { careerStats } from './stats.js?v=15';
 import { fx } from './fx.js?v=19';
