@@ -27,9 +27,11 @@
       display: flex;
       padding: 0;
       background:
-        radial-gradient(ellipse at 50% 45%, rgba(245, 214, 120, 0.14) 0%, rgba(0, 0, 0, 0) 62%),
-        url('./assets/table-felt.jpg') center/cover no-repeat,
-        radial-gradient(circle at 50% 45%, #196b4d 0%, #0b3a29 65%, #062117 100%);
+        radial-gradient(ellipse 76% 58% at 50% 42%, rgba(255, 226, 138, 0.09) 0%, rgba(0, 0, 0, 0) 62%),
+        radial-gradient(ellipse 110% 90% at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(2, 14, 10, 0.56) 100%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.022) 0 1px, transparent 1px 4px),
+        radial-gradient(circle at 50% 42%, #196b4c 0%, #0e4731 58%, #07281c 100%);
     }
     body.force-landscape #app {
       position: fixed; top: 50%; left: 50%;
@@ -169,7 +171,7 @@
     body.force-landscape .spider-tableau { gap: 6px; }
     .spider-col {
       position: relative; min-width: 0; min-height: 115px; border-radius: 7px;
-      background: rgba(0,0,0,0.16); border: 1px dashed rgba(245,204,92,0.3);
+      background: rgba(0, 0, 0, 0.09); border: 1px dashed rgba(245, 204, 92, 0.16);
       transition: background 0.14s ease, border-color 0.14s ease;
     }
     .spider-col.target-highlight {
