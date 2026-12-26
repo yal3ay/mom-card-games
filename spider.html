@@ -341,7 +341,25 @@
       background: linear-gradient(180deg, #ffe282 0%, #c68314 100%);
       color: #301500;
     }
-    body.replaying-mode .spider-tableau { pointer-events: none; }
+    body.replaying-mode .spider-card-item { pointer-events: none; }
+    .hold-boost-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(24, 12, 4, 0.88);
+      border: 1.5px solid #ffe066;
+      color: #fff2b2;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      z-index: 60;
+      white-space: nowrap;
+    }
     body.force-landscape .spider-replay-bar { padding: 6px 10px; }
 
     /* 横屏时自动收起高仪表盘，把全部高度让给 10 列大牌！ */
@@ -408,6 +426,7 @@
           <div class="spider-col-num">10</div>
         </div>
         <div class="spider-tableau" id="spider-tableau"></div>
+        <div class="hold-boost-pill hidden" id="spider-hold-boost">▶▶ 按住快进中</div>
         <div class="fx-callout hidden" id="spider-fx-callout"></div>
       </div>
 
@@ -477,6 +496,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=40"></script>
+  <script type="module" src="./js/spider-page.js?v=41"></script>
 </body>
 </html>

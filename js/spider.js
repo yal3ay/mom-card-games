@@ -56,6 +56,8 @@ export class SpiderGame {
     this.autoPlayQueue = [];
     this.autoPlaySeen = new Set();
     this.autoPlayStepCount = 0;
+    this.holdFastForward = false;
+    this.holdFastTimer = null;
     this.dragState = null;
 
     this.records = { bestScore: 0, bestSec: 0, wins: 0, streak: 0 };
@@ -85,7 +87,8 @@ export class SpiderGame {
       autoPlayBar: document.getElementById('spider-autoplay-bar'),
       autoPlayLevelBtn: document.getElementById('autoplay-btn-level'),
       autoPlaySpeedBtn: document.getElementById('autoplay-btn-speed'),
-      autoPlayPauseBtn: document.getElementById('autoplay-btn-pause')
+      autoPlayPauseBtn: document.getElementById('autoplay-btn-pause'),
+      holdBoostPill: document.getElementById('spider-hold-boost')
     };
 
     this.bindEvents();
@@ -155,6 +158,28 @@ export class SpiderGame {
     document.getElementById('replay-btn-pause')?.addEventListener('click', () => this.toggleReplayPause());
     document.getElementById('replay-btn-restart')?.addEventListener('click', () => this.startVictoryReplay(this.replayMode));
     document.getElementById('replay-btn-exit')?.addEventListener('click', () => this.stopVictoryReplay(this.completedSuits.length === 8 || Boolean(this.victoryModalConfig)));
+
+    // 长按牌桌任意位置即触发“倍速快进”，松手立刻恢复极慢从容速度（同时支持回放与 AI 观战！）
+    const tableWrap = this.dom.tableau?.parentElement;
+    if (tableWrap) {
+      const startHold = () => {
+        if ((!this.isReplaying && !this.isAutoPlaying) || this.replayPaused || this.autoPlayPaused) return;
+        clearTimeout(this.holdFastTimer);
+        this.holdFastTimer = setTimeout(() => {
+          if ((!this.isReplaying && !this.isAutoPlaying) || this.replayPaused || this.autoPlayPaused) return;
+          this.setHoldFastForward(true);
+        }, 160);
+      };
+      const endHold = () => {
+        clearTimeout(this.holdFastTimer);
+        this.holdFastTimer = null;
+        if (this.holdFastForward) this.setHoldFastForward(false);
+      };
+      tableWrap.addEventListener('pointerdown', startHold);
+      window.addEventListener('pointerup', endHold);
+      window.addEventListener('pointercancel', endHold);
+      window.addEventListener('blur', endHold);
+    }
 
     window.addEventListener('resize', () => {
       if (this.columns.length) this.render();
@@ -2350,6 +2375,21 @@ export class SpiderGame {
     }
   }
 
+  setHoldFastForward(on) {
+    if (this.holdFastForward === on) return;
+    this.holdFastForward = on;
+    this.dom.holdBoostPill?.classList.toggle('hidden', !on);
+    if (on) {
+      fx.hapticTick();
+      // 按住瞬间立刻缩短当前等待定时器，马上起速零延迟！
+      if (this.isReplaying && !this.replayPaused) {
+        this._scheduleNextReplayStep(45);
+      } else if (this.isAutoPlaying && !this.autoPlayPaused) {
+        this._scheduleAutoPlay(45);
+      }
+    }
+  }
+
   /* ================== VIP 通关全程倍速回放引擎（支持我的通关回放 & 大师标准解法演示） ================== */
   _syncReplayUI() {
     const total = this.activeReplayLog.length;
@@ -2406,8 +2446,9 @@ export class SpiderGame {
     }
 
     this.replayMode = mode;
-    this.replaySpeed = mode === 'master' ? 1 : 2;
+    this.replaySpeed = 1; // 默认极慢清晰速度，长按屏幕随时快进！
     this.activeReplayLog = log;
+    this.setHoldFastForward(false);
     this.isReplaying = true;
     this.replayPaused = false;
     this.replayIdx = 0;
@@ -2436,12 +2477,14 @@ export class SpiderGame {
     this.render();
     audio.playDeal();
     this.showCallout(mode === 'master' ? '大 师 标 准 解 法' : 'VIP 通 关 回 放');
-    this._scheduleNextReplayStep(420);
+    this.ui.showToast('默认极慢看清每一步，按住牌桌屏幕即可倍速快进！');
+    this._scheduleNextReplayStep(650);
   }
 
   stopVictoryReplay(reopenVictoryModal = false) {
     clearTimeout(this.replayTimer);
     this.replayTimer = null;
+    this.setHoldFastForward(false);
     const wasReplaying = this.isReplaying;
     this.isReplaying = false;
     this.replayPaused = false;
@@ -2520,8 +2563,9 @@ export class SpiderGame {
     }
 
     const action = this.activeReplayLog[this.replayIdx++];
-    const baseDelay =
-      this.replaySpeed === 0.5 ? 960 : this.replaySpeed === 1 ? 540 : this.replaySpeed === 2 ? 290 : 140;
+    const normalDelay =
+      this.replaySpeed === 0.5 ? 2100 : this.replaySpeed === 1 ? 1350 : this.replaySpeed === 2 ? 680 : 320;
+    const baseDelay = this.holdFastForward ? 190 : normalDelay;
     let extraDelay = 0;
 
     if (action.type === 'move') {
@@ -2560,8 +2604,9 @@ export class SpiderGame {
           const sdy = srcRect.top - dstRect.top;
           const dx = isRot ? sdy : sdx;
           const dy = isRot ? -sdx : sdy;
-          const dur =
-            this.replaySpeed === 0.5 ? 420 : this.replaySpeed === 1 ? 280 : this.replaySpeed === 2 ? 180 : 95;
+          const normalDur =
+            this.replaySpeed === 0.5 ? 560 : this.replaySpeed === 1 ? 460 : this.replaySpeed === 2 ? 290 : 170;
+          const dur = this.holdFastForward ? 120 : normalDur;
 
           destItems.forEach((el, i) => {
             el.style.transition = 'none';
@@ -3015,17 +3060,18 @@ export class SpiderGame {
 
     const greet =
       level === 'rookie'
-        ? '憨憨初级上场啦！看不下去随时点「我来接手」！'
+        ? '憨憨初级上场啦！长按屏幕可快进，随时点「我来接手」！'
         : level === 'medium'
-        ? '稳健中级接管代打中，随时可点「我来接手」'
-        : '宗师大师接管牌桌，坐稳欣赏高端连招！';
+        ? '稳健中级代打中，长按屏幕可快进，随时可接手！'
+        : '宗师大师接管牌桌！长按屏幕可倍速快进！';
     this.ui.showToast(greet);
-    this._scheduleAutoPlay(380);
+    this._scheduleAutoPlay(680);
   }
 
   stopAutoPlay(showTakeoverToast = true) {
     clearTimeout(this.autoPlayTimer);
     this.autoPlayTimer = null;
+    this.setHoldFastForward(false);
     if (!this.isAutoPlaying) return;
     this.isAutoPlaying = false;
     this.autoPlayPaused = false;
@@ -3263,7 +3309,8 @@ export class SpiderGame {
       return;
     }
 
-    const baseDelay = this.autoPlaySpeed === 0.5 ? 980 : this.autoPlaySpeed === 1 ? 560 : 300;
+    const normalDelay = this.autoPlaySpeed === 0.5 ? 2200 : this.autoPlaySpeed === 1 ? 1400 : 680;
+    const baseDelay = this.holdFastForward ? 210 : normalDelay;
     const action = this.pickAutoPlayAction(this.autoPlayLevel);
 
     if (!action) {
