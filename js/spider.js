@@ -5,10 +5,10 @@
  * - 支持单花色 / 双花色 / 四花色、无限悔牌、拆牌智能提示、本地存档
  */
 
-import { audio } from './audio.js?v=26';
+import { audio } from './audio.js?v=31';
 import { createCardElement, SUIT_INFO } from './cards.js?v=27';
 import { careerStats } from './stats.js?v=15';
-import { fx } from './fx.js?v=19';
+import { fx } from './fx.js?v=31';
 
 const SAVE_KEY = 'mom_cards_spider_save_v4';
 const RECORD_KEY = 'mom_cards_spider_records_v1';
@@ -1438,10 +1438,18 @@ export class SpiderGame {
       flippedCol: flipped ? fromCol : -1
     };
 
-    audio.playCardSlam();
-    fx.cardSlam((toCol + 0.5) / 10, 0.42);
+    if (skipFlight) {
+      audio.playCardSlam();
+      fx.cardSlam((toCol + 0.5) / 10, 0.44);
+    } else {
+      audio.playCardTap();
+      setTimeout(() => {
+        audio.playCardSlam();
+        fx.cardSlam((toCol + 0.5) / 10, 0.44);
+      }, 135);
+    }
     if (flipped) {
-      setTimeout(() => { audio.playDeal(); fx.hapticTick(); }, 100);
+      setTimeout(() => { audio.playDeal(); fx.hapticTick(); }, 185);
     }
 
     this.checkCompletedRuns();
@@ -1482,8 +1490,105 @@ export class SpiderGame {
     }
   }
 
+  /**
+   * 13 张同花色牌逐张“啪啪啪啪”连射飞入收牌架特效（从 A 到 K 依次起飞，配升调清脆拍牌音 + Taptic 震动 + 槽位爆金光！）
+   */
+  animateSuitCollectCascade(batches = [], opts = {}) {
+    if (!batches.length || typeof document === 'undefined') return 0;
+    const { fast = false, onFinalLand = null } = opts;
+    const staggerMs = fast ? 24 : 42;
+    const flyMs = fast ? 185 : 275;
+    const appEl = document.getElementById('app');
+    const appRect = appEl?.getBoundingClientRect?.() || { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const isRot = document.body.classList.contains('force-landscape');
+    const sizeCls = this.dom.tableau.classList.contains('card-size-lg')
+      ? 'card-size-lg'
+      : this.dom.tableau.classList.contains('card-size-md')
+      ? 'card-size-md'
+      : 'card-size-sm';
+
+    let maxEndMs = 0;
+
+    batches.forEach((batch, bIdx) => {
+      const batchDelay = bIdx * (fast ? 160 : 280);
+      const slotEl = this.dom.foundations?.children?.[batch.slotIdx];
+      const slotRect = slotEl?.getBoundingClientRect?.();
+      const targetX = slotRect ? slotRect.left + slotRect.width / 2 : appRect.left + appRect.width * (0.2 + batch.slotIdx * 0.08);
+      const targetY = slotRect ? slotRect.top + slotRect.height / 2 : appRect.top + 88;
+      const normX = Math.max(0.05, Math.min(0.95, (targetX - appRect.left) / Math.max(1, appRect.width)));
+      const normY = Math.max(0.05, Math.min(0.95, (targetY - appRect.top) / Math.max(1, appRect.height)));
+
+      if (slotEl) {
+        slotEl.style.opacity = '0.25';
+      }
+
+      // 从底部 A（index 12）一路往上剥离到 K（index 0），节奏最干脆利落！
+      const items = [...batch.cards].reverse();
+      items.forEach((item, k) => {
+        const launchAt = batchDelay + k * staggerMs;
+        const landAt = launchAt + flyMs;
+        if (landAt > maxEndMs) maxEndMs = landAt;
+
+        const wrap = document.createElement('div');
+        wrap.className = `spider-fly-collect-card ${sizeCls}`;
+        if (isRot) wrap.classList.add('rotated-90');
+        const cardEl = createCardElement(item.card, { extraClass: 'spider-card-item' });
+        cardEl.style.position = 'static';
+        cardEl.style.width = '100%';
+        cardEl.style.height = '100%';
+        wrap.appendChild(cardEl);
+
+        const w = item.rect?.width || 38;
+        const h = item.rect?.height || 60;
+        const startLeft = item.rect ? item.rect.left : appRect.left + appRect.width * ((batch.colIdx + 0.5) / 10) - w / 2;
+        const startTop = item.rect ? item.rect.top : appRect.top + appRect.height * 0.45;
+        wrap.style.left = `${startLeft}px`;
+        wrap.style.top = `${startTop}px`;
+        wrap.style.width = `${w}px`;
+        wrap.style.height = `${h}px`;
+        wrap.style.zIndex = String(9500 + k);
+        document.body.appendChild(wrap);
+
+        const dx = targetX - (startLeft + w / 2);
+        const dy = targetY - (startTop + h / 2);
+        const tilt = (k % 2 === 0 ? 1 : -1) * (8 + (k % 4) * 3);
+
+        setTimeout(() => {
+          audio.playSuitCollectTick(k);
+          if (!fast && k % 2 === 0) fx.hapticTick();
+
+          wrap.style.transition = `transform ${flyMs}ms cubic-bezier(0.18, 0.92, 0.32, 1), opacity ${flyMs}ms ease-in`;
+          wrap.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(0.46) rotate(${tilt}deg)`;
+          wrap.style.opacity = k === items.length - 1 ? '1' : '0.88';
+
+          setTimeout(() => {
+            wrap.remove();
+            const isLast = k === items.length - 1;
+            fx.suitSlotBurst(normX, normY, isLast);
+            if (isLast) {
+              const liveSlot = this.dom.foundations?.children?.[batch.slotIdx];
+              if (liveSlot) {
+                liveSlot.style.opacity = '1';
+                liveSlot.classList.remove('slot-pop');
+                void liveSlot.offsetWidth;
+                liveSlot.classList.add('slot-pop');
+              }
+            }
+          }, flyMs);
+        }, launchAt);
+      });
+    });
+
+    if (onFinalLand) {
+      setTimeout(onFinalLand, maxEndMs + 30);
+    }
+    return maxEndMs;
+  }
+
   checkCompletedRuns() {
-    let completedNow = false;
+    const collectedBatches = [];
+    const colEls = this.dom.tableau?.querySelectorAll?.('.spider-col') || [];
+
     for (let c = 0; c < 10; c++) {
       const col = this.columns[c];
       if (col.length < 13) continue;
@@ -1498,18 +1603,31 @@ export class SpiderGame {
         }
       }
       if (ok) {
+        const domCards = colEls[c]?.querySelectorAll?.('.spider-card-item') || [];
+        const cardSnapshots = [];
+        for (let k = 0; k < 13; k++) {
+          const domEl = domCards[start + k];
+          cardSnapshots.push({
+            card: { ...col[start + k] },
+            rect: domEl?.getBoundingClientRect ? domEl.getBoundingClientRect() : null
+          });
+        }
+        const slotIdx = this.completedSuits.length;
         col.splice(start, 13);
         if (col.length > 0 && !col[col.length - 1].faceUp) {
           col[col.length - 1].faceUp = true;
         }
         this.completedSuits.push(suit);
         this.score += 100;
-        completedNow = true;
+        collectedBatches.push({ colIdx: c, slotIdx, suit, cards: cardSnapshots });
       }
     }
 
-    if (completedNow) {
-      if (this.completedSuits.length === 8) {
+    if (collectedBatches.length > 0) {
+      const isWin = this.completedSuits.length === 8;
+      const completedCount = this.completedSuits.length;
+
+      if (isWin) {
         clearInterval(this.timerInterval);
         this.records.wins++;
         this.records.streak++;
@@ -1519,13 +1637,7 @@ export class SpiderGame {
 
         const reward = careerStats.recordWin('spider', 180 + this.suitsCount * 40);
         this.ui.updateCareerUI?.();
-        try {
-          audio.playImpactBoom(true);
-          setTimeout(() => audio.playWin(), 240);
-          audio.speak('太厉害了，8副牌全部收齐，大获全胜！', 'sp_win');
-          fx.fireworksShow();
-        } catch (_) {}
-        this.showCallout('全 胜 通 关！');
+
         const proPraise =
           this.undoCount <= 3 && this.hintCount <= 2 && this.suitsCount < 4
             ? `<p style="color:#ffe27c;margin:4px 0;">你的牌技已经炉火纯青！推荐下一局挑战<strong>${this.suitsCount === 1 ? '双花色' : '四花色'}</strong>！</p>`
@@ -1571,16 +1683,38 @@ export class SpiderGame {
           `,
           buttons: modalBtns
         };
-        setTimeout(() => {
-          this.ui.showModal(this.victoryModalConfig);
-        }, 500);
+
+        requestAnimationFrame(() => {
+          this.animateSuitCollectCascade(collectedBatches, {
+            fast: false,
+            onFinalLand: () => {
+              try {
+                audio.playImpactBoom(true);
+                setTimeout(() => audio.playWin(), 220);
+                audio.speak('太厉害了，8副牌全部收齐，大获全胜！', 'sp_win');
+                fx.fireworksShow();
+              } catch (_) {}
+              this.showCallout('全 胜 通 关！');
+              setTimeout(() => {
+                this.ui.showModal(this.victoryModalConfig);
+              }, 680);
+            }
+          });
+        });
       } else {
         this.ui.announceRewardExtras?.(careerStats.recordActivityProgress(40));
-        audio.playImpactBoom(true);
-        fx.tractorExplosion();
-        this.showCallout(`收齐第 ${this.completedSuits.length} 副！+100`);
-        audio.speak(`太棒了，收齐第${this.completedSuits.length}副牌！`, `sp_suit_${this.completedSuits.length}`);
-        this.ui.showToast(`收齐第 ${this.completedSuits.length}/8 副牌！+100 分`);
+        requestAnimationFrame(() => {
+          this.animateSuitCollectCascade(collectedBatches, {
+            fast: false,
+            onFinalLand: () => {
+              audio.playImpactBoom(true);
+              fx.tractorExplosion();
+              this.showCallout(`收齐第 ${completedCount} 副！+100`);
+              audio.speak(`太棒了，收齐第${completedCount}副牌！`, `sp_suit_${completedCount}`);
+              this.ui.showToast(`收齐第 ${completedCount}/8 副牌！+100 分`);
+            }
+          });
+        });
       }
     }
   }
@@ -1642,18 +1776,18 @@ export class SpiderGame {
         newCard.style.zIndex = '55';
 
         setTimeout(() => {
-          audio.playDeal();
-          if (c % 2 === 0) fx.hapticTick();
-          newCard.style.transition = 'transform 0.34s cubic-bezier(0.18, 0.92, 0.28, 1), opacity 0.2s ease';
+          newCard.style.transition = 'transform 0.24s cubic-bezier(0.18, 0.92, 0.28, 1), opacity 0.14s ease';
           newCard.style.transform = 'translate(0, 0) scale(1) rotate(0deg)';
           newCard.style.opacity = '1';
           setTimeout(() => {
+            audio.playDealSnap(c);
+            if (c % 2 === 0) fx.hapticTick();
             newCard.style.transition = '';
             newCard.style.transform = '';
             newCard.style.zIndex = String(cards.length);
             if (c === 9) fx.cardSlam(0.5, 0.48);
-          }, 360);
-        }, c * 52);
+          }, 235);
+        }, c * 46);
       });
     }
   }
@@ -2128,8 +2262,9 @@ export class SpiderGame {
     this.replayTimer = setTimeout(() => this._runOneReplayStep(), delayMs);
   }
 
-  _replayCheckCompletions() {
-    let added = 0;
+  _replayCheckCompletions(captureDom = false) {
+    const batches = [];
+    const colEls = captureDom ? this.dom.tableau?.querySelectorAll?.('.spider-col') || [] : [];
     for (let c = 0; c < 10; c++) {
       const col = this.columns[c];
       if (col.length < 13) continue;
@@ -2144,16 +2279,28 @@ export class SpiderGame {
         }
       }
       if (ok) {
+        const cardSnapshots = [];
+        if (captureDom) {
+          const domCards = colEls[c]?.querySelectorAll?.('.spider-card-item') || [];
+          for (let k = 0; k < 13; k++) {
+            const domEl = domCards[start + k];
+            cardSnapshots.push({
+              card: { ...col[start + k] },
+              rect: domEl?.getBoundingClientRect ? domEl.getBoundingClientRect() : null
+            });
+          }
+        }
+        const slotIdx = this.completedSuits.length;
         col.splice(start, 13);
         if (col.length > 0 && !col[col.length - 1].faceUp) {
           col[col.length - 1].faceUp = true;
         }
         this.completedSuits.push(suit);
         this.score += 100;
-        added++;
+        batches.push({ colIdx: c, slotIdx, suit, cards: cardSnapshots });
       }
     }
-    return added;
+    return batches;
   }
 
   _runOneReplayStep() {
@@ -2186,7 +2333,8 @@ export class SpiderGame {
       this.hintPair = { fromCol, fromIdx, toCol };
       this.lastAnim = { landedCol: -1, landedStart: destBeforeLen, flippedCol: flipped ? fromCol : -1 };
 
-      const completedNow = this._replayCheckCompletions();
+      const collectedBatches = this._replayCheckCompletions(true);
+      const completedNow = collectedBatches.length;
       this._syncReplayUI();
       this.render();
 
@@ -2224,17 +2372,22 @@ export class SpiderGame {
       }
 
       if (completedNow > 0) {
-        extraDelay = 380;
-        if (this.completedSuits.length === 8) {
-          audio.playImpactBoom(true);
-          fx.fireworksShow();
-        } else {
-          audio.playImpactBoom(false);
-          fx.tractorExplosion();
-          this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
-        }
+        const cascadeMs = this.animateSuitCollectCascade(collectedBatches, {
+          fast: true,
+          onFinalLand: () => {
+            if (this.completedSuits.length === 8) {
+              audio.playImpactBoom(true);
+              fx.fireworksShow();
+            } else {
+              audio.playImpactBoom(false);
+              fx.tractorExplosion();
+              this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
+            }
+          }
+        });
+        extraDelay = Math.max(420, cascadeMs + 140);
       } else {
-        audio.playCardTap();
+        audio.playDealSnap(toCol);
       }
     } else if (action.type === 'deal') {
       for (let c = 0; c < 10; c++) {
@@ -2246,16 +2399,24 @@ export class SpiderGame {
       }
       this.hintPair = null;
       this.lastAnim = { landedCol: -2, landedStart: -1, flippedCol: -1 };
-      const completedNow = this._replayCheckCompletions();
+      const collectedBatches = this._replayCheckCompletions(true);
+      const completedNow = collectedBatches.length;
       this._syncReplayUI();
       this.render();
-      audio.playDeal();
+      audio.playDealSnap(5);
       fx.hapticTick();
-      extraDelay = completedNow > 0 ? 400 : 180;
       if (completedNow > 0) {
-        audio.playImpactBoom(false);
-        fx.tractorExplosion();
-        this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
+        const cascadeMs = this.animateSuitCollectCascade(collectedBatches, {
+          fast: true,
+          onFinalLand: () => {
+            audio.playImpactBoom(false);
+            fx.tractorExplosion();
+            this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
+          }
+        });
+        extraDelay = Math.max(420, cascadeMs + 140);
+      } else {
+        extraDelay = 160;
       }
     }
 
@@ -2507,6 +2668,13 @@ export class SpiderGame {
     if (this.replayLog.length > 0 && p.completed === 8) {
       btns.push({ label: 'VIP 我的回放', primary: false, onClick: () => this.startVictoryReplay('player') });
     }
+    if (div && div.step >= 1) {
+      btns.push({
+        label: `从第${div.step}步接管`,
+        primary: false,
+        onClick: () => this.takeoverFromDivergence(div.step - 1)
+      });
+    }
     btns.push({ label: '大师解法回放', primary: true, onClick: () => this.startVictoryReplay('master') });
     btns.push({ label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() });
 
@@ -2515,5 +2683,59 @@ export class SpiderGame {
       html,
       buttons: btns
     });
+  }
+
+  /**
+   * 从分歧点一键接管再战：精准回到分歧前那一刻，并金框标出大师当时走的这一步！
+   */
+  takeoverFromDivergence(prefixCount = 0) {
+    if (!this.initialDealSnapshot || !this.masterSolution.length) return;
+    this.stopVictoryReplay(false);
+
+    this.columns = this.initialDealSnapshot.columns.map((col) => col.map((c) => ({ ...c })));
+    this.stock = this.initialDealSnapshot.stock.map((c) => ({ ...c }));
+    this.completedSuits = [];
+    this.moves = 0;
+    this.score = 500;
+    this.history = [];
+    this.replayLog = [];
+    this.selected = null;
+    this.hintPair = null;
+    this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
+
+    const steps = Math.min(prefixCount, this.masterSolution.length);
+    for (let i = 0; i < steps; i++) {
+      const a = this.masterSolution[i];
+      this.replayLog.push({ ...a });
+      if (a.type === 'move') {
+        const mv = this.columns[a.fromCol].splice(a.fromIdx);
+        this.columns[a.toCol].push(...mv);
+        if (this.columns[a.fromCol].length && !this.columns[a.fromCol][this.columns[a.fromCol].length - 1].faceUp) {
+          this.columns[a.fromCol][this.columns[a.fromCol].length - 1].faceUp = true;
+        }
+        this.moves++;
+        this.score = Math.max(0, this.score - 1);
+      } else if (a.type === 'deal') {
+        for (let c = 0; c < 10; c++) {
+          const card = this.stock.pop();
+          if (card) {
+            card.faceUp = true;
+            this.columns[c].push(card);
+          }
+        }
+      }
+      this._replayCheckCompletions(false);
+    }
+
+    const nextMaster = this.masterSolution[steps];
+    if (nextMaster && nextMaster.type === 'move') {
+      this.hintPair = { fromCol: nextMaster.fromCol, fromIdx: nextMaster.fromIdx, toCol: nextMaster.toCol };
+    }
+    this.startTimer();
+    this.updateDifficultyBanner();
+    this.saveState();
+    this.render();
+    audio.playDealSnap(4);
+    this.ui.showToast(`已定位到第 ${steps + 1} 步分歧点，金框已标出大师走法，请接管！`);
   }
 }

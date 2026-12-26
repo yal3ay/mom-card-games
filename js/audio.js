@@ -493,6 +493,113 @@ class AudioEngine {
     noise.start(now);
   }
 
+  /* 发牌 10 张逐列落牌“啪啪啪啪”木桌清脆敲击声 */
+  playDealSnap(colIdx = 0) {
+    if (!this.prefs.sfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. 清脆牌面拍桌瞬态“啪！”
+    const len = Math.floor(ctx.sampleRate * 0.032);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1650 + colIdx * 75, now);
+    filter.Q.setValueAtTime(1.1, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.32, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+
+    // 2. 紧实木桌低频共振“嗒”
+    const osc = ctx.createOscillator();
+    const oGain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(155 + colIdx * 6, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.045);
+    oGain.gain.setValueAtTime(0.22, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+    osc.connect(oGain);
+    oGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.052);
+  }
+
+  /* 收齐 13 张同花色 K->A 逐张飞入收牌架“啪啪啪啪…”升调连击音效（idx: 0..12） */
+  playSuitCollectTick(idx = 0) {
+    if (!this.prefs.sfx) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const step = Math.max(0, Math.min(12, idx));
+    const scale = [
+      523.25, 587.33, 659.25, 783.99, 880.0,
+      1046.5, 1174.66, 1318.51, 1567.98, 1760.0,
+      2093.0, 2349.32, 2637.02
+    ];
+
+    // 1. 干脆利落的甩牌收牌“啪！”
+    const len = Math.floor(ctx.sampleRate * 0.028);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.2));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1800 + step * 110, now);
+    filter.Q.setValueAtTime(1.3, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.28 + step * 0.014, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+
+    // 2. 节节攀升的清亮金铃音阶
+    const osc = ctx.createOscillator();
+    const oGain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(scale[step], now);
+    const peak = step === 12 ? 0.22 : 0.12 + step * 0.006;
+    const dur = step === 12 ? 0.36 : 0.14;
+    oGain.gain.setValueAtTime(0.001, now);
+    oGain.gain.linearRampToValueAtTime(peak, now + 0.008);
+    oGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(oGain);
+    oGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+
+    // 3. 最后一张 K 落位时补一记饱满低音叩击
+    if (step === 12) {
+      const thump = ctx.createOscillator();
+      const tGain = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(190, now);
+      thump.frequency.exponentialRampToValueAtTime(48, now + 0.16);
+      tGain.gain.setValueAtTime(0.35, now);
+      tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      thump.connect(tGain);
+      tGain.connect(ctx.destination);
+      thump.start(now);
+      thump.stop(now + 0.2);
+    }
+  }
+
   playChime() {
     if (!this.prefs.sfx) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];

@@ -1,10 +1,10 @@
 /**
  * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
-import { audio } from './audio.js?v=26';
-import { SpiderGame } from './spider.js?v=30';
+import { audio } from './audio.js?v=31';
+import { SpiderGame } from './spider.js?v=31';
 import { ICONS } from './icons.js?v=12';
-import { fx } from './fx.js?v=19';
+import { fx } from './fx.js?v=31';
 
 const FOUR_COLOR_KEY = 'mom_spider_four_color_v1';
 

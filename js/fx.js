@@ -115,6 +115,41 @@ class ImpactFX {
     this.startLoop();
   }
 
+  /* 1b. 收牌槽位精准金光火花（13张牌逐张归位时在收牌架处炸开！） */
+  suitSlotBurst(normX = 0.5, normY = 0.14, big = false) {
+    const dim = this.ensureCanvas();
+    if (!dim) return;
+    const x = dim.w * normX;
+    const y = dim.h * normY;
+    this.rings.push({
+      x,
+      y,
+      r: 6,
+      maxR: big ? 84 : 30,
+      alpha: big ? 0.92 : 0.55,
+      width: big ? 4 : 2,
+      color: big ? '#ffe066' : '#fff0a8'
+    });
+    const count = big ? 26 : 6;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (big ? 2.4 : 1.1) + Math.random() * (big ? 5.2 : 2.3);
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        size: (big ? 3.2 : 1.8) + Math.random() * 2.2,
+        color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? '#ffe066' : '#ff9f43',
+        alpha: 1,
+        decay: big ? 0.026 : 0.055,
+        gravity: 0.07,
+        shape: big && i % 2 === 0 ? 'star' : 'dot'
+      });
+    }
+    this.startLoop();
+  }
+
   /* 2. 主牌杀 / 大王压制：金红斩击 + 双冲击波 + 火星四溅 + 震屏 */
   trumpCutExplosion() {
     const dim = this.ensureCanvas();
