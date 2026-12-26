@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mom-tractor-v28';
+const CACHE_NAME = 'mom-tractor-v29';
 const ASSETS = [
   './',
   './index.html',

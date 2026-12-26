@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="蜘蛛纸牌" />
-  <meta name="theme-color" content="#47210e" />
+  <meta name="theme-color" content="#261006" />
   <title>蜘蛛纸牌</title>
   <link rel="manifest" href="./spider-manifest.json" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
@@ -51,13 +51,14 @@
     body.four-color-mode .playing-card.suit-club { color: #137a3e; }
     body.four-color-mode .playing-card.suit-diamond { color: #165cd1; }
 
-    /* ===== 顶部红木鎏金顶栏（无缝延伸至灵动岛下方，零多余留白） ===== */
+    /* ===== 顶部深红木鎏金顶栏（深色高对比，彻底消除灵动岛上方发虚泛白感） ===== */
     .spider-hud {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       padding: calc(4px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 7px calc(10px + env(safe-area-inset-left, 0px));
-      background: linear-gradient(180deg, #6b371b 0%, #47210e 65%, #2a1207 100%);
-      border-bottom: 2px solid rgba(245, 204, 92, 0.72);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      background: linear-gradient(180deg, #210d05 0%, #34170a 58%, #220e05 100%);
+      border-bottom: 1.5px solid rgba(245, 204, 92, 0.78);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.52);
+      backdrop-filter: none; -webkit-backdrop-filter: none;
       flex-shrink: 0;
       z-index: 30;
     }
@@ -66,7 +67,9 @@
     }
     .spider-brand {
       display: flex; align-items: center; gap: 6px;
-      font-size: 17px; font-weight: 900; color: #fff4c8; letter-spacing: 1px; white-space: nowrap;
+      font-size: 18px; font-weight: 900; color: #fff8de; letter-spacing: 1px; white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+      -webkit-font-smoothing: antialiased;
       flex-shrink: 0;
     }
     .mode-pills {
