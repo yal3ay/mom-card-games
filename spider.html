@@ -239,33 +239,34 @@
 
     /* ===== 底部单手大拇指操作栏（贴合 iPhone 真实可见底边，绝不被截断！） ===== */
     .spider-thumb-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 5px;
-      padding: 6px calc(8px + env(safe-area-inset-right, 0px)) 8px calc(8px + env(safe-area-inset-left, 0px));
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      padding: 6px calc(6px + env(safe-area-inset-right, 0px)) 8px calc(6px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, #35180b 0%, #1a0b05 100%);
       border-top: 1.5px solid rgba(245, 204, 92, 0.58);
       flex-shrink: 0;
       z-index: 30;
     }
-    .thumb-actions { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+    .thumb-actions { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
     .sp-btn {
-      height: 38px; padding: 0 8px; border-radius: 10px;
+      height: 38px; padding: 0 6px; border-radius: 10px;
       border: 1.5px solid rgba(245,204,92,0.58);
       background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(0,0,0,0.32));
-      color: #fff6dc; font-size: 14px; font-weight: 800; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      color: #fff6dc; font-size: 13px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
       white-space: nowrap; flex: 1; min-width: 0;
       box-shadow: 0 2px 6px rgba(0,0,0,0.32);
     }
     .sp-btn:active { transform: scale(0.95); }
     .sp-btn.gold { background: linear-gradient(180deg, #ffe282 0%, #d4941d 100%); color: #361800; border-color: #fff2b8; }
-    .sp-btn.green { background: linear-gradient(180deg, #32b475 0%, #197a4b 100%); color: #fff; border-color: #9bf0c5; flex: 0 0 auto; height: 34px; padding: 0 11px; }
-    .sp-btn.icon-sq { flex: 0 0 42px; padding: 0; }
+    .sp-btn.teal { background: linear-gradient(180deg, #279484 0%, #145e53 100%); color: #eafffa; border-color: #84ead9; }
+    .sp-btn.green { background: linear-gradient(180deg, #32b475 0%, #197a4b 100%); color: #fff; border-color: #9bf0c5; flex: 0 0 auto; height: 34px; padding: 0 10px; }
+    .sp-btn.icon-sq { flex: 0 0 36px; padding: 0; }
 
     .spider-stock-btn {
-      flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 5px;
+      flex: 0 0 auto; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 5px;
       border-radius: 10px; border: 2px solid #ffe07c;
       background: linear-gradient(180deg, #bf2028 0%, #751016 100%);
-      color: #fff8e2; cursor: pointer; height: 40px; font-weight: 900; font-size: 15px;
+      color: #fff8e2; cursor: pointer; height: 40px; font-weight: 900; font-size: 14px;
       box-shadow: 0 3px 10px rgba(0,0,0,0.45);
     }
     .spider-stock-btn:active:not(:disabled) { transform: scale(0.96); }
@@ -323,6 +324,22 @@
     .replay-btn.gold {
       background: linear-gradient(180deg, #ffe282 0%, #d4941d 100%);
       color: #361800; border-color: #fff2b8;
+    }
+    .autoplay-level-pill {
+      padding: 5px 9px; border-radius: 9px;
+      border: 1.5px solid #84ead9;
+      background: linear-gradient(180deg, #279484 0%, #135a4f 100%);
+      color: #ecfffb; font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap;
+    }
+    .autoplay-level-pill.lv-rookie {
+      border-color: #ffb884;
+      background: linear-gradient(180deg, #c76b2c 0%, #7a3910 100%);
+      color: #fff5e8;
+    }
+    .autoplay-level-pill.lv-master {
+      border-color: #fff0ad;
+      background: linear-gradient(180deg, #ffe282 0%, #c68314 100%);
+      color: #301500;
     }
     body.replaying-mode .spider-tableau { pointer-events: none; }
     body.force-landscape .spider-replay-bar { padding: 6px 10px; }
@@ -401,10 +418,8 @@
             <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
             提示
           </button>
-          <button class="sp-btn" id="spider-btn-undo" title="悔牌">
-            <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-            悔牌
-          </button>
+          <button class="sp-btn" id="spider-btn-undo" title="悔牌">悔牌</button>
+          <button class="sp-btn teal" id="spider-btn-autoplay" title="AI代打观战，随时可接手">代打</button>
           <button class="sp-btn" id="spider-btn-new">新局</button>
           <button class="sp-btn icon-sq" id="spider-btn-audio" title="音乐与设置">
             <svg class="ui-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -413,8 +428,20 @@
 
         <button class="spider-stock-btn" id="spider-stock-btn">
           <div class="stock-pile"></div>
-          <div>发牌 (<span id="spider-deals-left">5</span>)</div>
+          <div>发牌(<span id="spider-deals-left">5</span>)</div>
         </button>
+      </footer>
+
+      <!-- AI 观战代打专属操控条（随时切档位、调倍速、一键接手！） -->
+      <footer class="spider-replay-bar hidden" id="spider-autoplay-bar">
+        <div class="replay-meta">
+          <button class="autoplay-level-pill lv-master" id="autoplay-btn-level" title="点我实时切换AI水平">宗师代打 ▾</button>
+        </div>
+        <div class="replay-controls">
+          <button class="replay-btn" id="autoplay-btn-speed">1倍速</button>
+          <button class="replay-btn" id="autoplay-btn-pause">暂停</button>
+          <button class="replay-btn gold" id="autoplay-btn-takeover">我来接手</button>
+        </div>
       </footer>
 
       <!-- VIP 通关全程倍速回放专属操控条 -->
@@ -450,6 +477,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=39"></script>
+  <script type="module" src="./js/spider-page.js?v=40"></script>
 </body>
 </html>

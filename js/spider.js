@@ -48,6 +48,14 @@ export class SpiderGame {
     this.pendingHintCombo = null;
     this.pendingHintTimer = null;
     this.autoComboRunning = false;
+    this.isAutoPlaying = false;
+    this.autoPlayPaused = false;
+    this.autoPlayLevel = 'rookie'; // 'rookie' | 'medium' | 'master'
+    this.autoPlaySpeed = 1; // 0.5 | 1 | 2
+    this.autoPlayTimer = null;
+    this.autoPlayQueue = [];
+    this.autoPlaySeen = new Set();
+    this.autoPlayStepCount = 0;
     this.dragState = null;
 
     this.records = { bestScore: 0, bestSec: 0, wins: 0, streak: 0 };
@@ -73,7 +81,11 @@ export class SpiderGame {
       replayStepText: document.getElementById('replay-step-text'),
       replayProgressFill: document.getElementById('replay-progress-fill'),
       replaySpeedBtn: document.getElementById('replay-btn-speed'),
-      replayPauseBtn: document.getElementById('replay-btn-pause')
+      replayPauseBtn: document.getElementById('replay-btn-pause'),
+      autoPlayBar: document.getElementById('spider-autoplay-bar'),
+      autoPlayLevelBtn: document.getElementById('autoplay-btn-level'),
+      autoPlaySpeedBtn: document.getElementById('autoplay-btn-speed'),
+      autoPlayPauseBtn: document.getElementById('autoplay-btn-pause')
     };
 
     this.bindEvents();
@@ -84,6 +96,11 @@ export class SpiderGame {
 
     document.getElementById('spider-btn-undo').addEventListener('click', () => this.undo());
     document.getElementById('spider-btn-hint').addEventListener('click', () => this.showHint());
+    document.getElementById('spider-btn-autoplay')?.addEventListener('click', () => this.openAutoPlayPicker());
+    document.getElementById('autoplay-btn-level')?.addEventListener('click', () => this.cycleAutoPlayLevel());
+    document.getElementById('autoplay-btn-speed')?.addEventListener('click', () => this.cycleAutoPlaySpeed());
+    document.getElementById('autoplay-btn-pause')?.addEventListener('click', () => this.toggleAutoPlayPause());
+    document.getElementById('autoplay-btn-takeover')?.addEventListener('click', () => this.stopAutoPlay(true));
     document.getElementById('spider-btn-new').addEventListener('click', () => {
       const hasMaster = Boolean(this.initialDealSnapshot && this.masterSolution.length > 0);
       const btns = [
@@ -910,6 +927,7 @@ export class SpiderGame {
   }
 
   newGame(suitsCount = this.suitsCount) {
+    this.stopAutoPlay(false);
     this.stopVictoryReplay(false);
     this.suitsCount = suitsCount;
     this.updateDiffPills();
@@ -988,6 +1006,7 @@ export class SpiderGame {
   }
 
   replaySameDeal() {
+    this.stopAutoPlay(false);
     this.stopVictoryReplay(false);
     if (!this.initialDealSnapshot) {
       this.newGame(this.suitsCount);
@@ -1666,6 +1685,7 @@ export class SpiderGame {
       const completedCount = this.completedSuits.length;
 
       if (isWin) {
+        this.stopAutoPlay(false);
         clearInterval(this.timerInterval);
         this.records.wins++;
         this.records.streak++;
@@ -2310,7 +2330,7 @@ export class SpiderGame {
         cardEl.style.top = `${topOffset}px`;
         cardEl.style.zIndex = String(idx + 1);
 
-        if (card.faceUp && !this.isReplaying) {
+        if (card.faceUp && !this.isReplaying && !this.isAutoPlaying) {
           cardEl.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
             this.startCardPointer(e, c, idx, cardEl, movableUpStep);
@@ -2928,5 +2948,369 @@ export class SpiderGame {
     this.render();
     audio.playDealSnap(4);
     this.ui.showToast(`已定位到第 ${steps + 1} 步分歧点，金框已标出大师走法，请接管！`);
+  }
+
+  /* ================== AI 观战代打模式（初级笨蛋 / 稳健中级 / 宗师大师 · 随时接手！） ================== */
+  openAutoPlayPicker() {
+    if (this.isReplaying || this.autoComboRunning) return;
+    if (this.completedSuits.length === 8) {
+      this.ui.showToast('本局已经通关啦，发一局新牌再看 AI 表演吧！');
+      return;
+    }
+    this.ui.showModal({
+      title: '选择 AI 代打观战档位',
+      html: `
+        <p style="margin-bottom:8px;">选一位 AI 替你打当前这副牌，你可以一边喝茶观战，<strong>随时点「我来接手」抢回控制权</strong>（AI 走歪了也能立刻悔牌救场！）：</p>
+        <ul style="margin:6px 0 0;padding-left:18px;line-height:1.65;font-size:14px;">
+          <li><strong>憨憨初级</strong>：容易漏招、乱堵空列，看着急死人，最适合随时出手救场！</li>
+          <li><strong>稳健中级</strong>：中规中矩的人类思路，偶有失误，轻松陪打。</li>
+          <li><strong>宗师大师</strong>：前瞻 6 步算路，空列倒腾拆串，躺着欣赏大师秀操作！</li>
+        </ul>
+      `,
+      buttons: [
+        { label: '憨憨初级', primary: false, onClick: () => this.startAutoPlay('rookie') },
+        { label: '稳健中级', primary: false, onClick: () => this.startAutoPlay('medium') },
+        { label: '宗师大师', primary: true, onClick: () => this.startAutoPlay('master') }
+      ]
+    });
+  }
+
+  _syncAutoPlayUI() {
+    const meta = {
+      rookie: { label: '憨憨初级 ▾', cls: 'lv-rookie' },
+      medium: { label: '稳健中级 ▾', cls: 'lv-medium' },
+      master: { label: '宗师大师 ▾', cls: 'lv-master' }
+    }[this.autoPlayLevel] || { label: '宗师大师 ▾', cls: 'lv-master' };
+
+    if (this.dom.autoPlayLevelBtn) {
+      this.dom.autoPlayLevelBtn.textContent = meta.label;
+      this.dom.autoPlayLevelBtn.className = `autoplay-level-pill ${meta.cls}`;
+    }
+    if (this.dom.autoPlaySpeedBtn) {
+      this.dom.autoPlaySpeedBtn.textContent = `${this.autoPlaySpeed}倍速`;
+    }
+    if (this.dom.autoPlayPauseBtn) {
+      this.dom.autoPlayPauseBtn.textContent = this.autoPlayPaused ? '继续' : '暂停';
+    }
+  }
+
+  startAutoPlay(level = 'master') {
+    this.stopVictoryReplay(false);
+    this._clearPendingHintCombo();
+    clearTimeout(this.autoPlayTimer);
+
+    this.autoPlayLevel = level;
+    this.isAutoPlaying = true;
+    this.autoPlayPaused = false;
+    this.autoPlayQueue = [];
+    this.autoPlaySeen = new Set([this._solverStateSig(this.columns, this.stock.length)]);
+    this.autoPlayStepCount = 0;
+
+    document.body.classList.add('replaying-mode');
+    this.dom.thumbBar?.classList.add('hidden');
+    this.dom.replayBar?.classList.add('hidden');
+    this.dom.autoPlayBar?.classList.remove('hidden');
+    this._syncAutoPlayUI();
+    this.render();
+
+    const greet =
+      level === 'rookie'
+        ? '憨憨初级上场啦！看不下去随时点「我来接手」！'
+        : level === 'medium'
+        ? '稳健中级接管代打中，随时可点「我来接手」'
+        : '宗师大师接管牌桌，坐稳欣赏高端连招！';
+    this.ui.showToast(greet);
+    this._scheduleAutoPlay(380);
+  }
+
+  stopAutoPlay(showTakeoverToast = true) {
+    clearTimeout(this.autoPlayTimer);
+    this.autoPlayTimer = null;
+    if (!this.isAutoPlaying) return;
+    this.isAutoPlaying = false;
+    this.autoPlayPaused = false;
+    this.autoPlayQueue = [];
+    document.body.classList.remove('replaying-mode');
+    this.dom.autoPlayBar?.classList.add('hidden');
+    if (!this.isReplaying) {
+      this.dom.thumbBar?.classList.remove('hidden');
+    }
+    this.hintPair = null;
+    this.render();
+    if (showTakeoverToast) {
+      fx.hapticTick();
+      this.ui.showToast('已由你接手！随时可点「悔牌」或继续出牌');
+    }
+  }
+
+  cycleAutoPlayLevel() {
+    const order = ['rookie', 'medium', 'master'];
+    const next = order[(order.indexOf(this.autoPlayLevel) + 1) % order.length];
+    this.autoPlayLevel = next;
+    this.autoPlayQueue = [];
+    this._syncAutoPlayUI();
+    const names = { rookie: '已切为「憨憨初级」上场整活！', medium: '已切为「稳健中级」继续打', master: '已切为「宗师大师」秀操作！' };
+    this.ui.showToast(names[next]);
+  }
+
+  cycleAutoPlaySpeed() {
+    const speeds = [0.5, 1, 2];
+    this.autoPlaySpeed = speeds[(speeds.indexOf(this.autoPlaySpeed) + 1) % speeds.length];
+    this._syncAutoPlayUI();
+  }
+
+  toggleAutoPlayPause() {
+    if (!this.isAutoPlaying) return;
+    this.autoPlayPaused = !this.autoPlayPaused;
+    this._syncAutoPlayUI();
+    if (!this.autoPlayPaused) this._scheduleAutoPlay(80);
+    else clearTimeout(this.autoPlayTimer);
+  }
+
+  _scheduleAutoPlay(delayMs) {
+    clearTimeout(this.autoPlayTimer);
+    if (!this.isAutoPlaying || this.autoPlayPaused) return;
+    this.autoPlayTimer = setTimeout(() => this._runOneAutoPlayStep(), delayMs);
+  }
+
+  _enumerateLegalMovesForAI() {
+    const moves = [];
+    for (let fc = 0; fc < 10; fc++) {
+      const col = this.columns[fc];
+      if (!col.length) continue;
+      const runLen = this.sameSuitChainLength(col);
+      const runStart = col.length - runLen;
+
+      for (let idx = runStart; idx < col.length; idx++) {
+        const mv = col[idx];
+        if (!mv.faceUp) continue;
+        const below = idx > 0 ? col[idx - 1] : null;
+        const exp = below && !below.faceUp;
+        const clears = idx === 0;
+        const splitsSame = idx > runStart;
+        const onParent = below && below.faceUp && below.rank === mv.rank + 1;
+
+        for (let tc = 0; tc < 10; tc++) {
+          if (tc === fc) continue;
+          const dest = this.columns[tc];
+          if (!dest.length) {
+            if (clears) continue;
+            moves.push({
+              fromCol: fc,
+              fromIdx: idx,
+              toCol: tc,
+              isSame: false,
+              toEmpty: true,
+              exposesDown: exp,
+              clearsCol: false,
+              splitsSame,
+              onParent,
+              rank: mv.rank,
+              newChain: col.length - idx
+            });
+            continue;
+          }
+          const top = dest[dest.length - 1];
+          if (!top.faceUp || top.rank !== mv.rank + 1) continue;
+          const isSame = top.suit === mv.suit;
+          moves.push({
+            fromCol: fc,
+            fromIdx: idx,
+            toCol: tc,
+            isSame,
+            toEmpty: false,
+            exposesDown: exp,
+            clearsCol: clears,
+            splitsSame,
+            onParent,
+            rank: mv.rank,
+            newChain: isSame ? this.sameSuitChainLength(dest) + (col.length - idx) : col.length - idx
+          });
+        }
+      }
+    }
+    return moves;
+  }
+
+  _wouldRepeatState(mv) {
+    const nc = this.columns.map((c) => c.map((x) => ({ ...x })));
+    nc[mv.toCol].push(...nc[mv.fromCol].splice(mv.fromIdx));
+    if (nc[mv.fromCol].length && !nc[mv.fromCol][nc[mv.fromCol].length - 1].faceUp) {
+      nc[mv.fromCol][nc[mv.fromCol].length - 1].faceUp = true;
+    }
+    this._solverClearAll(nc);
+    const sig = this._solverStateSig(nc, this.stock.length);
+    return this.autoPlaySeen.has(sig);
+  }
+
+  _pickFillerForEmptyCol(level) {
+    const emptyCol = this.columns.findIndex((c) => c.length === 0);
+    if (emptyCol === -1) return null;
+    let bestD = -1;
+    let bestSc = -9999;
+    for (let d = 0; d < 10; d++) {
+      const col = this.columns[d];
+      if (col.length <= 1) continue;
+      const chain = this.sameSuitChainLength(col);
+      // 憨憨甚至会随便挑一列顶牌塞空列，大师会挑最不伤同花顺且能翻暗牌的列
+      const sc =
+        level === 'rookie'
+          ? Math.random() * 10
+          : col.length - chain * 3 + (col.length >= 2 && !col[col.length - 2].faceUp ? 12 : 0);
+      if (sc > bestSc) {
+        bestSc = sc;
+        bestD = d;
+      }
+    }
+    if (bestD === -1) return null;
+    return { fromCol: bestD, fromIdx: this.columns[bestD].length - 1, toCol: emptyCol };
+  }
+
+  pickAutoPlayAction(level = this.autoPlayLevel) {
+    // 1. 宗师大师：优先走前瞻 6 步大师连招队列！
+    if (level === 'master') {
+      while (this.autoPlayQueue.length > 0) {
+        const next = this.autoPlayQueue.shift();
+        if (
+          this.columns[next.fromCol] &&
+          next.fromIdx < this.columns[next.fromCol].length &&
+          this.isMovableRun(next.fromCol, next.fromIdx) &&
+          this.canDrop(this.columns[next.fromCol][next.fromIdx], next.toCol) &&
+          !this._wouldRepeatState(next)
+        ) {
+          return { type: 'move', ...next };
+        }
+      }
+      const combo = this.planMasterHintCombo(6, 8);
+      if (combo && combo.steps.length > 0) {
+        const first = combo.steps[0];
+        if (!this._wouldRepeatState(first)) {
+          this.autoPlayQueue = combo.steps.slice(1);
+          return { type: 'move', ...first };
+        }
+      }
+    }
+
+    const legal = this._enumerateLegalMovesForAI().filter((m) => !this._wouldRepeatState(m));
+
+    // 2. 憨憨初级：不爱拆串、常常把异花色瞎叠或者把小牌塞进空列，还会偶尔急着发牌！
+    if (level === 'rookie') {
+      const simple = legal.filter((m) => !m.splitsSame);
+      if (simple.length > 0) {
+        // 如果全都是非同花色且有牌可发，憨憨有 45% 概率直接急着发牌
+        const hasSame = simple.some((m) => m.isSame);
+        if (!hasSame && this.stock.length >= 10 && !this.columns.some((c) => !c.length) && Math.random() < 0.45) {
+          return { type: 'deal', comment: '憨憨：看不出怎么挪，先发牌碰碰运气！' };
+        }
+        // 给每步加较大随机噪音，让憨憨走出“人类新手感”的呆萌失误
+        const scored = simple.map((m) => {
+          let sc = m.isSame ? 55 : m.toEmpty ? 28 : 24;
+          if (m.exposesDown) sc += 22;
+          if (m.onParent && !m.isSame) sc -= 12;
+          sc += (Math.random() - 0.5) * 62;
+          return { m, sc };
+        });
+        scored.sort((a, b) => b.sc - a.sc);
+        const pick = scored[0].m;
+        let comment = null;
+        if (pick.toEmpty && !pick.exposesDown && pick.rank < 12) {
+          comment = '憨憨：嘿嘿，先把这张小牌塞空列里占个座～';
+        } else if (!pick.isSame && !pick.exposesDown && Math.random() < 0.35) {
+          comment = '憨憨：异花色先凑合叠一起吧，应该没事？';
+        }
+        return { type: 'move', fromCol: pick.fromCol, fromIdx: pick.fromIdx, toCol: pick.toCol, comment };
+      }
+    }
+
+    // 3. 稳健中级（及大师单步兜底）
+    if (legal.length > 0) {
+      let best = null;
+      let bestSc = level === 'master' ? 12 : 18;
+      for (const m of legal) {
+        if (m.splitsSame && !m.isSame) continue;
+        if (!m.isSame && m.onParent && !m.exposesDown && !m.clearsCol) continue;
+        let sc = m.isSame ? 115 : m.toEmpty ? (m.exposesDown ? 75 : 22) : 26;
+        if (m.exposesDown) sc += 65;
+        if (m.clearsCol) sc += 80;
+        if (m.isSame) sc += m.newChain * 6;
+        if (m.toEmpty && m.rank === 13 && !m.splitsSame) sc += 30;
+        if (level === 'medium') sc += (Math.random() - 0.5) * 18;
+        if (sc > bestSc) {
+          bestSc = sc;
+          best = m;
+        }
+      }
+      if (best) return { type: 'move', fromCol: best.fromCol, fromIdx: best.fromIdx, toCol: best.toCol };
+    }
+
+    // 4. 没好招时处理发牌（有空列先自动补一张再发）
+    if (this.stock.length >= 10) {
+      const totalCards = this.columns.reduce((s, c) => s + c.length, 0);
+      if (totalCards >= 10 && this.columns.some((c) => c.length === 0)) {
+        const filler = this._pickFillerForEmptyCol(level);
+        if (filler) return { type: 'move', ...filler };
+      }
+      return { type: 'deal' };
+    }
+
+    return null;
+  }
+
+  _runOneAutoPlayStep() {
+    if (!this.isAutoPlaying || this.autoPlayPaused) return;
+    if (this.completedSuits.length === 8) {
+      this.stopAutoPlay(false);
+      return;
+    }
+
+    const baseDelay = this.autoPlaySpeed === 0.5 ? 980 : this.autoPlaySpeed === 1 ? 560 : 300;
+    const action = this.pickAutoPlayAction(this.autoPlayLevel);
+
+    if (!action) {
+      const lv = this.autoPlayLevel;
+      this.stopAutoPlay(false);
+      const who = lv === 'rookie' ? '憨憨初级' : lv === 'medium' ? '稳健中级' : '宗师大师';
+      const hasMaster = Boolean(this.initialDealSnapshot && this.masterSolution.length > 0);
+      const btns = [
+        { label: '悔牌我来救场', primary: true, onClick: () => this.undo() },
+        { label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() }
+      ];
+      if (lv !== 'master') {
+        btns.push({ label: '换大师接管', primary: false, onClick: () => this.startAutoPlay('master') });
+      }
+      if (hasMaster) {
+        btns.push({ label: '看大师全解', primary: false, onClick: () => this.startVictoryReplay('master') });
+      }
+      this.ui.showModal({
+        title: `${who}走卡住啦！`,
+        html: `<p><strong>${who}</strong> 把这局玩进了死胡同！你可以立刻点「悔牌」退几步亲自救场，或者让更强的 AI 接手！</p>`,
+        buttons: btns
+      });
+      return;
+    }
+
+    this.autoPlayStepCount++;
+    const beforeCompleted = this.completedSuits.length;
+
+    if (action.type === 'move') {
+      this.executeMove(action.fromCol, action.fromIdx, action.toCol, false);
+      if (action.comment && this.autoPlayStepCount % 3 === 1) {
+        this.ui.showToast(action.comment);
+      }
+    } else if (action.type === 'deal') {
+      if (action.comment) this.ui.showToast(action.comment);
+      this.dealFromStock();
+    }
+
+    this.autoPlaySeen.add(this._solverStateSig(this.columns, this.stock.length));
+
+    if (this.completedSuits.length === 8) {
+      this.stopAutoPlay(false);
+      return;
+    }
+
+    const justCompletedSuit = this.completedSuits.length > beforeCompleted;
+    const extra = justCompletedSuit ? 950 : action.type === 'deal' ? 680 : 0;
+    this._scheduleAutoPlay(baseDelay + extra);
   }
 }
