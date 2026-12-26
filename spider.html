@@ -336,7 +336,7 @@
 <body>
   <div id="app">
     <section id="screen-spider" class="screen active">
-      <!-- 顶部红木鎏金栏：标题 + 难度 + 横屏切换 -->
+      <!-- 顶部红木鎏金栏：标题 + 难度 + 一键重载 -->
       <header class="spider-hud">
         <div class="spider-brand">
           <span>蜘蛛纸牌</span>
@@ -348,7 +348,10 @@
           <button class="mode-pill active" data-suits="4">四花色</button>
         </div>
 
-        <button class="sp-btn green" id="spider-btn-landscape">横屏</button>
+        <button class="sp-btn green" id="spider-btn-reload" title="重新载入游戏">
+          <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          重载
+        </button>
       </header>
 
       <!-- 竖屏上部智力仪表盘 + 8副收牌架（让牌面舒适下移，单手轻松玩！） -->
@@ -440,6 +443,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=34"></script>
+  <script type="module" src="./js/spider-page.js?v=36"></script>
 </body>
 </html>

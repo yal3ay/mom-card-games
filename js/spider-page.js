@@ -72,15 +72,9 @@ class SpiderStandaloneApp {
     const app = document.getElementById('app');
     document.body.classList.toggle('force-landscape', on);
     if (app) {
-      if (on) {
-        app.style.width = `${window.innerHeight}px`;
-        app.style.height = `${window.innerWidth}px`;
-      } else {
-        app.style.width = '';
-        app.style.height = '';
-      }
+      app.style.width = '';
+      app.style.height = '';
     }
-    this.syncLandscapeBtn();
   }
 
   enterFullscreenSilent() {
@@ -91,33 +85,39 @@ class SpiderStandaloneApp {
     if (req) Promise.resolve(req.call(el)).then(() => setTimeout(() => this.spider.render(), 140)).catch(() => {});
   }
 
-  syncLandscapeBtn() {
-    const btn = document.getElementById('spider-btn-landscape');
-    if (btn) btn.textContent = this.forceLandscape ? '退回竖屏' : '横屏';
+  async hardReloadGame() {
+    try {
+      this.spider.saveState();
+      this.spider.saveRecords();
+    } catch (_) {}
+    fx.hapticTick();
+    this.showToast('正在保存牌局并重新载入最新版本...');
+
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch (_) {}
+
+    setTimeout(() => {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('v', String(Date.now()));
+        window.location.replace(u.toString());
+      } catch (_) {
+        window.location.reload();
+      }
+    }, 180);
   }
 
   initControls() {
-    document.getElementById('spider-btn-landscape')?.addEventListener('click', async () => {
-      if (this.forceLandscape) {
-        this.applyForceLandscape(false);
-        this.showToast('已切回竖屏模式');
-        setTimeout(() => this.spider.render(), 80);
-        return;
-      }
-      if (window.innerWidth > window.innerHeight) {
-        this.showToast('当前已经是横屏大牌模式啦');
-        return;
-      }
-      if (screen.orientation?.lock) {
-        try {
-          await screen.orientation.lock('landscape');
-          setTimeout(() => this.spider.render(), 120);
-          return;
-        } catch (_) {}
-      }
-      this.applyForceLandscape(true);
-      this.showToast('已铺满横屏大牌，点“退回竖屏”随时可切回');
-      setTimeout(() => this.spider.render(), 80);
+    document.getElementById('spider-btn-reload')?.addEventListener('click', () => {
+      this.hardReloadGame();
     });
 
     document.getElementById('spider-btn-audio')?.addEventListener('click', () => {

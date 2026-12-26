@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mom-tractor-v35';
+const CACHE_NAME = 'mom-tractor-v36';
 const ASSETS = [
   './',
   './index.html',
@@ -13,7 +13,7 @@ const ASSETS = [
   './js/stats.js?v=15',
   './js/tractor.js?v=26',
   './js/spider.js?v=34',
-  './js/spider-page.js?v=34',
+  './js/spider-page.js?v=36',
   './js/app.js?v=26',
   './assets/voices/sp_start_4.mp3',
   './assets/voices/sp_start_2.mp3',
