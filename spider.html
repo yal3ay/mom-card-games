@@ -23,6 +23,13 @@
       overflow: hidden; overscroll-behavior: none; touch-action: none;
     }
     .modal-body { touch-action: pan-y; overscroll-behavior: contain; }
+    #toast {
+      top: 50% !important;
+      bottom: auto !important;
+      left: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      pointer-events: none;
+    }
     #screen-spider {
       display: flex;
       padding: 0;
