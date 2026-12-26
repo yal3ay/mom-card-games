@@ -2,7 +2,7 @@
  * 独立《蜘蛛纸牌》旗舰动效智力专页主控
  */
 import { audio } from './audio.js?v=26';
-import { SpiderGame } from './spider.js?v=28';
+import { SpiderGame } from './spider.js?v=30';
 import { ICONS } from './icons.js?v=12';
 import { fx } from './fx.js?v=19';
 
@@ -14,11 +14,11 @@ class SpiderStandaloneApp {
       document.documentElement.classList.add('ios-standalone');
     }
 
-    // 彻底锁死 iOS 整页下滑/上滑橡皮筋回弹，让牌桌画布纹丝不动（仅允许弹窗内部滚动）
+    // 锁死顶栏/底栏等外框防整页晃动，同时保留牌桌区域（长列叠牌时）与弹窗内部丝滑纵向滚动
     document.addEventListener(
       'touchmove',
       (e) => {
-        if (!e.target?.closest?.('.modal-body')) {
+        if (!e.target?.closest?.('.spider-tableau, .modal-body')) {
           e.preventDefault();
         }
       },

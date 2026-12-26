@@ -82,55 +82,50 @@
     }
     .mode-pill.active { background: linear-gradient(180deg, #fce084 0%, #d39620 100%); color: #361800; }
 
-    /* ===== 竖屏专属上部“智力仪表盘 + 8副收牌架”（自然把牌桌下移到单手拇指舒适区！） ===== */
+    /* ===== 竖屏紧凑智力仪表盘 + 8副收牌架（省出 60px+ 高度给长列叠牌，后期绝不挤手！） ===== */
     .spider-dashboard {
-      padding: 10px 10px 8px;
+      padding: 5px 8px 4px;
       background: linear-gradient(180deg, rgba(6, 28, 20, 0.72), rgba(6, 28, 20, 0.35));
-      border-bottom: 1.5px solid rgba(245, 204, 92, 0.28);
-      display: flex; flex-direction: column; gap: 8px;
+      border-bottom: 1px solid rgba(245, 204, 92, 0.28);
+      display: flex; flex-direction: column; gap: 4px;
       flex-shrink: 0;
     }
     .dash-stats-row {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
     }
     .dash-stat {
       background: rgba(0, 0, 0, 0.34);
-      border: 1px solid rgba(245, 204, 92, 0.32);
-      border-radius: 11px; padding: 5px 4px; text-align: center;
-      display: flex; flex-direction: column; gap: 1px;
+      border: 1px solid rgba(245, 204, 92, 0.3);
+      border-radius: 8px; padding: 3px 4px; text-align: center;
+      display: flex; flex-direction: row; align-items: baseline; justify-content: center; gap: 4px;
     }
-    .dash-stat strong { font-size: 17px; font-weight: 900; color: #ffe27c; line-height: 1.15; }
-    .dash-stat span { font-size: 11px; color: #e2d3b0; font-weight: 700; }
+    .dash-stat strong { font-size: 14px; font-weight: 900; color: #ffe27c; line-height: 1.15; }
+    .dash-stat span { font-size: 10px; color: #e2d3b0; font-weight: 700; white-space: nowrap; }
 
     .dash-foundations-wrap {
-      display: flex; align-items: center; gap: 8px;
+      display: flex; align-items: center; gap: 6px;
       background: rgba(0, 0, 0, 0.24);
-      border: 1px solid rgba(245, 204, 92, 0.25);
-      border-radius: 12px; padding: 5px 8px;
+      border: 1px solid rgba(245, 204, 92, 0.24);
+      border-radius: 9px; padding: 3px 6px;
     }
-    .dash-found-label { font-size: 12px; font-weight: 800; color: #f6d36b; white-space: nowrap; }
-    .spider-foundations { display: flex; gap: 5px; flex: 1; min-width: 0; }
+    .dash-found-label { font-size: 11px; font-weight: 800; color: #ffe27c; white-space: nowrap; }
+    .spider-foundations { display: flex; gap: 3px; flex: 1; min-width: 0; }
     .foundation-slot {
-      flex: 1; height: 34px; border-radius: 6px;
-      border: 1.5px dashed rgba(245,204,92,0.38); background: rgba(0,0,0,0.22);
-      display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900;
+      flex: 1; height: 22px; border-radius: 5px;
+      border: 1px dashed rgba(245,204,92,0.36); background: rgba(0,0,0,0.22);
+      display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900;
       transition: transform 0.25s ease;
     }
     .foundation-slot.filled {
       background: linear-gradient(180deg, #fffdf8 0%, #f6ecd5 100%);
-      border: 2px solid #f5cc5c;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+      border: 1.5px solid #f5cc5c;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
       animation: spiderLand 0.3s ease;
     }
-    .spider-tip-banner {
-      text-align: center; font-size: 13px; font-weight: 800; color: #f8eccf;
-      padding: 3px 10px; border-radius: 999px;
-      background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(245, 204, 92, 0.24);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
+    .spider-tip-banner { display: none; }
 
-    /* ===== 牌桌主区（精致留边 + 1~10 列号栏 + 牌面严丝合缝绝不出框！） ===== */
-    .spider-table-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 6px 8px 4px; gap: 3px; position: relative; }
+    /* ===== 牌桌主区（最大化垂直空间 + 1~10 列号栏 + 牌面严丝合缝绝不出框！） ===== */
+    .spider-table-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 3px 6px 2px; gap: 2px; position: relative; }
     .spider-col-headers {
       display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
       gap: 2px; flex-shrink: 0; padding: 0 0 1px;
@@ -150,7 +145,9 @@
     }
     .spider-tableau {
       flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
-      gap: 2px; min-height: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; padding-bottom: 6px;
+      gap: 2px; min-height: 0; overflow-y: auto; overflow-x: hidden;
+      -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+      padding-bottom: 18px;
     }
     @media (min-width: 680px) {
       .spider-table-wrap { padding: 8px 12px 6px; }
@@ -221,16 +218,16 @@
 
     /* ===== 底部单手大拇指操作栏（无缝贴满屏幕底边，零半截色带） ===== */
     .spider-thumb-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 8px calc(8px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+      display: flex; align-items: center; justify-content: space-between; gap: 5px;
+      padding: 5px calc(8px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
       background: linear-gradient(180deg, #35180b 0%, #1a0b05 100%);
-      border-top: 2px solid rgba(245, 204, 92, 0.58);
+      border-top: 1.5px solid rgba(245, 204, 92, 0.58);
       flex-shrink: 0;
       z-index: 30;
     }
     .thumb-actions { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
     .sp-btn {
-      height: 44px; padding: 0 10px; border-radius: 12px;
+      height: 38px; padding: 0 8px; border-radius: 10px;
       border: 1.5px solid rgba(245,204,92,0.58);
       background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(0,0,0,0.32));
       color: #fff6dc; font-size: 14px; font-weight: 800; cursor: pointer;
@@ -244,19 +241,70 @@
     .sp-btn.icon-sq { flex: 0 0 42px; padding: 0; }
 
     .spider-stock-btn {
-      flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 6px;
-      border-radius: 12px; border: 2px solid #ffe07c;
+      flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 5px;
+      border-radius: 10px; border: 2px solid #ffe07c;
       background: linear-gradient(180deg, #bf2028 0%, #751016 100%);
-      color: #fff8e2; cursor: pointer; height: 46px; font-weight: 900; font-size: 16px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      color: #fff8e2; cursor: pointer; height: 40px; font-weight: 900; font-size: 15px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.45);
     }
     .spider-stock-btn:active:not(:disabled) { transform: scale(0.96); }
     .spider-stock-btn:disabled { opacity: 0.45; }
     .stock-pile {
-      width: 26px; height: 36px; border-radius: 5px;
+      width: 22px; height: 30px; border-radius: 4px;
       background: #8e151d url('./assets/card-back.jpg') center/cover no-repeat;
       border: 1.5px solid #f0cf7b; box-shadow: 2px 2px 0 #d5b25b;
     }
+
+    /* ===== VIP 通关全程倍速回放控制条（奢华黑金进度条，覆盖底部操作栏） ===== */
+    .spider-replay-bar {
+      position: relative;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 10px calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+      background: linear-gradient(180deg, #2a1808 0%, #140903 100%);
+      border-top: 2px solid #f5cc5c;
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
+      z-index: 35;
+    }
+    .replay-progress-track {
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .replay-progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #f5cc5c, #fff3b0, #f5a623);
+      box-shadow: 0 0 8px rgba(255, 224, 102, 0.85);
+      transition: width 0.08s linear;
+    }
+    .replay-meta {
+      display: flex; align-items: center; gap: 6px; min-width: 0;
+    }
+    .vip-pill {
+      padding: 3px 7px; border-radius: 7px;
+      background: linear-gradient(180deg, #ffe791 0%, #d4941d 100%);
+      color: #2b1300; font-size: 11px; font-weight: 900; letter-spacing: 0.5px;
+      white-space: nowrap; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(245, 204, 92, 0.35);
+    }
+    .replay-step-text {
+      font-size: 13px; font-weight: 800; color: #fff2cc; white-space: nowrap;
+    }
+    .replay-controls {
+      display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+    }
+    .replay-btn {
+      height: 36px; padding: 0 10px; border-radius: 10px;
+      border: 1.5px solid rgba(245, 204, 92, 0.6);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.35));
+      color: #fff6dc; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .replay-btn:active { transform: scale(0.95); }
+    .replay-btn.gold {
+      background: linear-gradient(180deg, #ffe282 0%, #d4941d 100%);
+      color: #361800; border-color: #fff2b8;
+    }
+    body.replaying-mode .spider-tableau { pointer-events: none; }
+    body.force-landscape .spider-replay-bar { padding: 6px 10px; }
 
     /* 横屏时自动收起高仪表盘，把全部高度让给 10 列大牌！ */
     @media (orientation: landscape) and (max-height: 520px) {
@@ -292,16 +340,16 @@
       <!-- 竖屏上部智力仪表盘 + 8副收牌架（让牌面舒适下移，单手轻松玩！） -->
       <div class="spider-dashboard">
         <div class="dash-stats-row">
-          <div class="dash-stat"><strong id="spider-completed-count">0</strong><span>已收 / 8 副</span></div>
-          <div class="dash-stat"><strong id="spider-timer">00:00</strong><span>本局用时</span></div>
-          <div class="dash-stat"><strong id="spider-moves">0</strong><span>移动步数</span></div>
-          <div class="dash-stat"><strong id="spider-score">500</strong><span>当前得分</span></div>
+          <div class="dash-stat"><span>已收</span><strong id="spider-completed-count">0</strong><span>/8</span></div>
+          <div class="dash-stat"><span>用时</span><strong id="spider-timer">00:00</strong></div>
+          <div class="dash-stat"><span>步数</span><strong id="spider-moves">0</strong></div>
+          <div class="dash-stat"><span>得分</span><strong id="spider-score">500</strong></div>
         </div>
         <div class="dash-foundations-wrap">
-          <span class="dash-found-label">收牌架</span>
+          <span class="dash-found-label" id="spider-dash-tier">大师 · 约140步</span>
           <div class="spider-foundations" id="spider-foundations"></div>
         </div>
-        <div class="spider-tip-banner" id="spider-tip-banner">拖拽或轻点移牌 · 同花色 K 到 A 自动收牌</div>
+        <div class="spider-tip-banner" id="spider-tip-banner"></div>
       </div>
 
       <!-- 10 列牌桌主舞台 -->
@@ -323,7 +371,7 @@
       </div>
 
       <!-- 底部单手拇指操控栏 -->
-      <footer class="spider-thumb-bar">
+      <footer class="spider-thumb-bar" id="spider-thumb-bar">
         <div class="thumb-actions">
           <button class="sp-btn gold" id="spider-btn-hint">
             <svg class="ui-ico xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
@@ -344,6 +392,23 @@
           <div>发牌 (<span id="spider-deals-left">5</span>)</div>
         </button>
       </footer>
+
+      <!-- VIP 通关全程倍速回放专属操控条 -->
+      <footer class="spider-replay-bar hidden" id="spider-replay-bar">
+        <div class="replay-progress-track">
+          <div class="replay-progress-fill" id="replay-progress-fill"></div>
+        </div>
+        <div class="replay-meta">
+          <span class="vip-pill" id="replay-vip-pill">VIP 回放</span>
+          <span class="replay-step-text" id="replay-step-text">0 / 0 步</span>
+        </div>
+        <div class="replay-controls">
+          <button class="replay-btn" id="replay-btn-speed">4倍速</button>
+          <button class="replay-btn" id="replay-btn-pause">暂停</button>
+          <button class="replay-btn" id="replay-btn-restart">重播</button>
+          <button class="replay-btn gold" id="replay-btn-exit">结算</button>
+        </div>
+      </footer>
     </section>
 
     <div class="modal-backdrop hidden" id="modal-backdrop">
@@ -361,6 +426,6 @@
     <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
   </div>
 
-  <script type="module" src="./js/spider-page.js?v=28"></script>
+  <script type="module" src="./js/spider-page.js?v=30"></script>
 </body>
 </html>

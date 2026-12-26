@@ -30,6 +30,17 @@ export class SpiderGame {
     this.hintCount = 0;
     this.timerInterval = null;
     this.initialDealSnapshot = null;
+    this.replayLog = [];
+    this.masterSolution = [];
+    this.activeReplayLog = [];
+    this.replayMode = 'player'; // 'player' | 'master'
+    this.isReplaying = false;
+    this.replayPaused = false;
+    this.replaySpeed = 4; // 2x / 4x / 8x 倍速回放
+    this.replayIdx = 0;
+    this.replayTimer = null;
+    this.postWinSnapshot = null;
+    this.victoryModalConfig = null;
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     this.history = [];
     this.selected = null; // { col, idx }
@@ -50,7 +61,15 @@ export class SpiderGame {
       score: document.getElementById('spider-score'),
       timer: document.getElementById('spider-timer'),
       tipBanner: document.getElementById('spider-tip-banner'),
-      diffPills: document.getElementById('spider-difficulty-pills')
+      dashTier: document.getElementById('spider-dash-tier'),
+      diffPills: document.getElementById('spider-difficulty-pills'),
+      thumbBar: document.getElementById('spider-thumb-bar'),
+      replayBar: document.getElementById('spider-replay-bar'),
+      replayVipPill: document.getElementById('replay-vip-pill'),
+      replayStepText: document.getElementById('replay-step-text'),
+      replayProgressFill: document.getElementById('replay-progress-fill'),
+      replaySpeedBtn: document.getElementById('replay-btn-speed'),
+      replayPauseBtn: document.getElementById('replay-btn-pause')
     };
 
     this.bindEvents();
@@ -62,14 +81,27 @@ export class SpiderGame {
     document.getElementById('spider-btn-undo').addEventListener('click', () => this.undo());
     document.getElementById('spider-btn-hint').addEventListener('click', () => this.showHint());
     document.getElementById('spider-btn-new').addEventListener('click', () => {
+      const hasMaster = Boolean(this.initialDealSnapshot && this.masterSolution.length > 0);
+      const btns = [
+        { label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() }
+      ];
+      if (hasMaster) {
+        btns.push({
+          label: '大师解法回放',
+          primary: false,
+          onClick: () => this.startVictoryReplay('master')
+        });
+        btns.push({
+          label: '我与大师差异',
+          primary: false,
+          onClick: () => this.showMasterComparison()
+        });
+      }
+      btns.push({ label: '发新牌', primary: true, onClick: () => this.newGame(this.suitsCount) });
       this.ui.showModal({
-        title: '开始新局或重玩本局',
-        html: '<p>你可以用<strong>同一副牌重头再挑战</strong>，或者直接发一副全新的牌！</p>',
-        buttons: [
-          { label: '继续玩', primary: false },
-          { label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() },
-          { label: '发新牌', primary: true, onClick: () => this.newGame(this.suitsCount) }
-        ]
+        title: '本局菜单 · 大师复盘',
+        html: '<p>随时可<strong>重玩本局</strong>、观看<strong>大师级标准通关回放</strong>，或查看<strong>我与大师解法的差异复盘</strong>！</p>',
+        buttons: btns
       });
     });
 
@@ -97,6 +129,11 @@ export class SpiderGame {
     if (helpBtn) {
       helpBtn.addEventListener('click', () => this.showHelp());
     }
+
+    document.getElementById('replay-btn-speed')?.addEventListener('click', () => this.cycleReplaySpeed());
+    document.getElementById('replay-btn-pause')?.addEventListener('click', () => this.toggleReplayPause());
+    document.getElementById('replay-btn-restart')?.addEventListener('click', () => this.startVictoryReplay(this.replayMode));
+    document.getElementById('replay-btn-exit')?.addEventListener('click', () => this.stopVictoryReplay(this.completedSuits.length === 8 || Boolean(this.victoryModalConfig)));
 
     window.addEventListener('resize', () => {
       if (this.columns.length) this.render();
@@ -133,8 +170,6 @@ export class SpiderGame {
   }
 
   updateDifficultyBanner() {
-    if (!this.dom.tipBanner) return;
-    const suitTxt = this.suitsCount === 4 ? '四花色' : this.suitsCount === 2 ? '双花色' : '单花色';
     const tierTxt =
       this.difficultyTier === '大师有解'
         ? '大师级'
@@ -144,8 +179,9 @@ export class SpiderGame {
         ? '进阶级'
         : '轻松级';
     const est = this.verifiedMoves || 140;
-    const tag = this.suitsCount === 4 ? ' · 实证必有解' : ' · 必有解';
-    this.dom.tipBanner.textContent = `${tierTxt}${suitTxt}${tag} · 预计约 ${est} 步通关`;
+    if (this.dom.dashTier) {
+      this.dom.dashTier.textContent = `${tierTxt}·约${est}步`;
+    }
   }
 
   updatePuzzleBadge() {
@@ -392,10 +428,25 @@ export class SpiderGame {
     return { solved: completed === 8, completed, moves };
   }
 
+  _extractSolutionPath(node) {
+    const chain = [];
+    let cur = node;
+    while (cur && cur.parent) {
+      if (cur.actions && cur.actions.length) {
+        for (let i = cur.actions.length - 1; i >= 0; i--) {
+          chain.push(cur.actions[i]);
+        }
+      }
+      cur = cur.parent;
+    }
+    chain.reverse();
+    return chain;
+  }
+
   /**
    * 第二层校验器（大师级多分支束搜索求解器 Beam Search）：
    * 擅长腾空列中转、拆串重组与长线规划，严格按真实蜘蛛纸牌规则推演至 8/8 全部收齐，
-   * 100% 数学实证该高难牌局必有解！
+   * 100% 数学实证该高难牌局必有解，并同步导出完整“大师级通关解法”供赛后/卡关回放！
    */
   verifyDealSolvable(initCols, initStock, beamWidth = 5) {
     let beam = [
@@ -403,7 +454,9 @@ export class SpiderGame {
         cols: initCols.map((c) => c.map((x) => ({ ...x }))),
         stock: initStock.map((x) => ({ ...x })),
         completed: 0,
-        moves: 0
+        moves: 0,
+        parent: null,
+        actions: null
       }
     ];
     beam[0].completed += this._solverClearAll(beam[0].cols);
@@ -414,7 +467,9 @@ export class SpiderGame {
       const seenThisStep = new Set();
 
       for (const st of beam) {
-        if (st.completed === 8) return { solved: true, moves: st.moves };
+        if (st.completed === 8) {
+          return { solved: true, moves: st.moves, solution: this._extractSolutionPath(st) };
+        }
         const cols = st.cols;
         const candidates = [];
 
@@ -491,24 +546,30 @@ export class SpiderGame {
           }
           const add = this._solverClearAll(nc);
           const comp = st.completed + add;
-          if (comp === 8) return { solved: true, moves: st.moves + 1 };
-          const sig = this._solverStateSig(nc, st.stock.length);
-          if (globalSeen.has(sig) || seenThisStep.has(sig)) continue;
-          seenThisStep.add(sig);
-          nextList.push({
+          const node = {
             cols: nc,
             stock: st.stock,
             completed: comp,
             moves: st.moves + 1,
-            sig,
-            score: this._solverEvalBoard(nc, comp, st.stock.length) + mv.sc * 0.25
-          });
+            parent: st,
+            actions: [{ type: 'move', fromCol: mv.fc, fromIdx: mv.idx, toCol: mv.tc }]
+          };
+          if (comp === 8) {
+            return { solved: true, moves: node.moves, solution: this._extractSolutionPath(node) };
+          }
+          const sig = this._solverStateSig(nc, st.stock.length);
+          if (globalSeen.has(sig) || seenThisStep.has(sig)) continue;
+          seenThisStep.add(sig);
+          node.sig = sig;
+          node.score = this._solverEvalBoard(nc, comp, st.stock.length) + mv.sc * 0.25;
+          nextList.push(node);
           pushed = true;
         }
 
         if (st.stock.length >= 10 && (!pushed || topMoves[0].sc < 90)) {
           const nc = cols.map((c) => c.map((x) => ({ ...x })));
           const ns = st.stock.slice();
+          const dealActions = [];
           let canDeal = true;
           for (let c = 0; c < 10; c++) {
             if (!nc[c].length) {
@@ -526,8 +587,10 @@ export class SpiderGame {
                 canDeal = false;
                 break;
               }
+              const fromIdx = nc[bestD].length - 1;
               nc[c].push(nc[bestD].pop());
               if (!nc[bestD][nc[bestD].length - 1].faceUp) nc[bestD][nc[bestD].length - 1].faceUp = true;
+              dealActions.push({ type: 'move', fromCol: bestD, fromIdx, toCol: c });
             }
           }
           if (canDeal) {
@@ -536,20 +599,26 @@ export class SpiderGame {
               card.faceUp = true;
               nc[c].push(card);
             }
+            dealActions.push({ type: 'deal' });
             const add = this._solverClearAll(nc);
             const comp = st.completed + add;
-            if (comp === 8) return { solved: true, moves: st.moves + 1 };
+            const node = {
+              cols: nc,
+              stock: ns,
+              completed: comp,
+              moves: st.moves + dealActions.length,
+              parent: st,
+              actions: dealActions
+            };
+            if (comp === 8) {
+              return { solved: true, moves: node.moves, solution: this._extractSolutionPath(node) };
+            }
             const sig = this._solverStateSig(nc, ns.length);
             if (!globalSeen.has(sig) && !seenThisStep.has(sig)) {
               seenThisStep.add(sig);
-              nextList.push({
-                cols: nc,
-                stock: ns,
-                completed: comp,
-                moves: st.moves + 1,
-                sig,
-                score: this._solverEvalBoard(nc, comp, ns.length) - 40
-              });
+              node.sig = sig;
+              node.score = this._solverEvalBoard(nc, comp, ns.length) - 40;
+              nextList.push(node);
             }
           }
         }
@@ -560,7 +629,7 @@ export class SpiderGame {
       beam = nextList.slice(0, beamWidth);
       for (const b of beam) globalSeen.add(b.sig);
     }
-    return { solved: false, moves: 0 };
+    return { solved: false, moves: 0, solution: [] };
   }
 
   /**
@@ -749,7 +818,7 @@ export class SpiderGame {
         if (!master.solved || master.moves < 110) continue;
         const greedy = this.verifyDealGreedy(cand.columns, cand.stock);
         if (greedy.solved) continue; // 明确排除“随便点都能赢”的简单局！
-        return { ...cand, verifiedMoves: master.moves, difficultyTier: '大师有解', entropy: ent };
+        return { ...cand, verifiedMoves: master.moves, solution: master.solution, difficultyTier: '大师有解', entropy: ent };
       }
 
       // 第二档：硬核级四花色（仍严格排除贪心可解的简单局，确保 100% 有解）
@@ -768,7 +837,7 @@ export class SpiderGame {
         if (!master.solved) continue;
         const greedy = this.verifyDealGreedy(cand.columns, cand.stock);
         if (greedy.solved) continue;
-        return { ...cand, verifiedMoves: master.moves, difficultyTier: '硬核有解', entropy: ent };
+        return { ...cand, verifiedMoves: master.moves, solution: master.solution, difficultyTier: '硬核有解', entropy: ent };
       }
 
       // 极速兜底档：依旧打散暗链 + 大师求解器实证 8/8 必有解
@@ -782,7 +851,7 @@ export class SpiderGame {
         });
         const master = this.verifyDealSolvable(cand.columns, cand.stock, 5);
         if (master.solved) {
-          return { ...cand, verifiedMoves: master.moves, difficultyTier: '硬核有解' };
+          return { ...cand, verifiedMoves: master.moves, solution: master.solution, difficultyTier: '硬核有解' };
         }
       }
     }
@@ -801,7 +870,7 @@ export class SpiderGame {
         if (ent.sameLinks > 5) continue;
         const master = this.verifyDealSolvable(cand.columns, cand.stock, 4);
         if (master.solved && master.moves >= 80) {
-          return { ...cand, verifiedMoves: master.moves, difficultyTier: '进阶有解', entropy: ent };
+          return { ...cand, verifiedMoves: master.moves, solution: master.solution, difficultyTier: '进阶有解', entropy: ent };
         }
       }
     }
@@ -820,6 +889,7 @@ export class SpiderGame {
         return {
           ...cand,
           verifiedMoves: res.moves,
+          solution: res.solution,
           difficultyTier: suitsCount === 1 ? '轻松有解' : suitsCount === 2 ? '进阶有解' : '硬核有解'
         };
       }
@@ -832,17 +902,19 @@ export class SpiderGame {
       breakPasses: 0,
       maxOpenSame: 99
     });
-    return { ...fallback, verifiedMoves: 100, difficultyTier: '实证有解' };
+    return { ...fallback, verifiedMoves: 100, solution: [], difficultyTier: '实证有解' };
   }
 
   newGame(suitsCount = this.suitsCount) {
+    this.stopVictoryReplay(false);
     this.suitsCount = suitsCount;
     this.updateDiffPills();
 
-    const { columns, stock, verifiedMoves, difficultyTier } = this.buildSolvableDeal(suitsCount);
+    const { columns, stock, verifiedMoves, solution, difficultyTier } = this.buildSolvableDeal(suitsCount);
     this.columns = columns;
     this.stock = stock;
     this.verifiedMoves = verifiedMoves || 140;
+    this.masterSolution = Array.isArray(solution) ? solution : [];
     this.difficultyTier = difficultyTier || '大师有解';
     this.puzzleId = String(1000 + Math.floor(Math.random() * 9000));
     this.updatePuzzleBadge();
@@ -854,6 +926,9 @@ export class SpiderGame {
     this.undoCount = 0;
     this.hintCount = 0;
     this.history = [];
+    this.replayLog = [];
+    this.victoryModalConfig = null;
+    this.postWinSnapshot = null;
     this.selected = null;
     this.hintPair = null;
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
@@ -908,6 +983,7 @@ export class SpiderGame {
   }
 
   replaySameDeal() {
+    this.stopVictoryReplay(false);
     if (!this.initialDealSnapshot) {
       this.newGame(this.suitsCount);
       return;
@@ -922,6 +998,9 @@ export class SpiderGame {
     this.undoCount = 0;
     this.hintCount = 0;
     this.history = [];
+    this.replayLog = [];
+    this.victoryModalConfig = null;
+    this.postWinSnapshot = null;
     this.selected = null;
     this.hintPair = null;
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
@@ -978,13 +1057,14 @@ export class SpiderGame {
       stock: this.stock.map((c) => ({ ...c })),
       completedSuits: [...this.completedSuits],
       moves: this.moves,
-      score: this.score
+      score: this.score,
+      replayLen: this.replayLog.length
     };
   }
 
   pushHistory() {
     this.history.push(this.snapshot());
-    if (this.history.length > 150) this.history.shift();
+    if (this.history.length > 260) this.history.shift();
   }
 
   saveState() {
@@ -996,6 +1076,15 @@ export class SpiderGame {
           puzzleId: this.puzzleId,
           difficultyTier: this.difficultyTier,
           verifiedMoves: this.verifiedMoves,
+          elapsedSec: this.elapsedSec,
+          initialDealSnapshot: this.initialDealSnapshot
+            ? {
+                columns: this.initialDealSnapshot.columns,
+                stock: this.initialDealSnapshot.stock
+              }
+            : null,
+          replayLog: this.replayLog,
+          masterSolution: this.masterSolution,
           ...this.snapshot()
         })
       );
@@ -1010,11 +1099,15 @@ export class SpiderGame {
       this.puzzleId = data.puzzleId || '';
       this.difficultyTier = data.difficultyTier || '大师有解';
       this.verifiedMoves = data.verifiedMoves || 140;
+      this.elapsedSec = data.elapsedSec || 0;
       this.columns = data.columns;
       this.stock = data.stock || [];
       this.completedSuits = data.completedSuits || [];
       this.moves = data.moves || 0;
       this.score = data.score ?? 500;
+      this.initialDealSnapshot = data.initialDealSnapshot || null;
+      this.replayLog = Array.isArray(data.replayLog) ? data.replayLog : [];
+      this.masterSolution = Array.isArray(data.masterSolution) ? data.masterSolution : [];
       this.history = [];
       this.selected = null;
       this.hintPair = null;
@@ -1323,6 +1416,7 @@ export class SpiderGame {
     }
 
     this.pushHistory();
+    this.replayLog.push({ type: 'move', fromCol, fromIdx, toCol });
     const destBeforeLen = this.columns[toCol].length;
     const moving = this.columns[fromCol].splice(fromIdx);
     this.columns[toCol].push(...moving);
@@ -1351,6 +1445,7 @@ export class SpiderGame {
     }
 
     this.checkCompletedRuns();
+    this.updateDifficultyBanner();
     this.saveState();
     this.render();
 
@@ -1435,23 +1530,49 @@ export class SpiderGame {
           this.undoCount <= 3 && this.hintCount <= 2 && this.suitsCount < 4
             ? `<p style="color:#ffe27c;margin:4px 0;">你的牌技已经炉火纯青！推荐下一局挑战<strong>${this.suitsCount === 1 ? '双花色' : '四花色'}</strong>！</p>`
             : '';
-        setTimeout(() => {
-          this.ui.showModal({
-            title: '恭喜大获全胜！',
-            dismissible: false,
-            html: `
-              <p style="font-size:20px;text-align:center;">
-                太爽啦！8 副牌全部收齐！<br/>
-                用时：<strong>${this.formatTime(this.elapsedSec)}</strong> · 步数：<strong>${this.moves}</strong> 步 · 得分：<strong>${this.score}</strong>
-              </p>
-              ${proPraise}
-              <div class="reward-box win">累计通关 <strong>${this.records.wins}</strong> 局 · 最高分 <strong>${this.records.bestScore}</strong> · 最快 <strong>${this.formatTime(this.records.bestSec)}</strong><br/>荣誉积分 <strong>+${reward.earned}</strong>（总积分 ${reward.totalPoints}）</div>
-            `,
-            buttons: [
-              { label: this.suitsCount < 4 ? `进阶挑战${this.suitsCount === 1 ? '双花色' : '四花色'}` : '换个难度', primary: false, onClick: () => this.newGame(this.suitsCount === 1 ? 2 : this.suitsCount === 2 ? 4 : 1) },
-              { label: '再来一局 ▸', primary: true, onClick: () => this.newGame(this.suitsCount) }
-            ]
+        const canReplayPlayer = Boolean(this.initialDealSnapshot && this.replayLog.length > 0);
+        const canReplayMaster = Boolean(this.initialDealSnapshot && this.masterSolution.length > 0);
+        const modalBtns = [];
+        if (canReplayPlayer) {
+          modalBtns.push({
+            label: 'VIP 我的回放',
+            primary: true,
+            onClick: () => this.startVictoryReplay('player')
           });
+        }
+        if (canReplayMaster) {
+          modalBtns.push({
+            label: '大师解法回放',
+            primary: !canReplayPlayer,
+            onClick: () => this.startVictoryReplay('master')
+          });
+          modalBtns.push({
+            label: '我与大师差异',
+            primary: false,
+            onClick: () => this.showMasterComparison()
+          });
+        }
+        modalBtns.push({
+          label: '再来一局 ▸',
+          primary: !canReplayPlayer && !canReplayMaster,
+          onClick: () => this.newGame(this.suitsCount)
+        });
+
+        this.victoryModalConfig = {
+          title: 'VIP 全胜通关！',
+          dismissible: false,
+          html: `
+            <p style="font-size:20px;text-align:center;">
+              太爽啦！8 副牌全部收齐！<br/>
+              用时：<strong>${this.formatTime(this.elapsedSec)}</strong> · 步数：<strong>${this.moves}</strong> 步 · 得分：<strong>${this.score}</strong>
+            </p>
+            ${proPraise}
+            <div class="reward-box win">累计通关 <strong>${this.records.wins}</strong> 局 · 最高分 <strong>${this.records.bestScore}</strong> · 最快 <strong>${this.formatTime(this.records.bestSec)}</strong><br/>荣誉积分 <strong>+${reward.earned}</strong>（总积分 ${reward.totalPoints}）</div>
+          `,
+          buttons: modalBtns
+        };
+        setTimeout(() => {
+          this.ui.showModal(this.victoryModalConfig);
         }, 500);
       } else {
         this.ui.announceRewardExtras?.(careerStats.recordActivityProgress(40));
@@ -1482,6 +1603,7 @@ export class SpiderGame {
 
     const stockRect = this.dom.stockBtn?.getBoundingClientRect?.();
     this.pushHistory();
+    this.replayLog.push({ type: 'deal' });
 
     // 100% 公平固定牌序发牌（保证求解器验算的解法与“重玩本局”完全一致！）
     for (let c = 0; c < 10; c++) {
@@ -1496,6 +1618,7 @@ export class SpiderGame {
     this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
     audio.speak('发牌啦', 'sp_deal');
     this.checkCompletedRuns();
+    this.updateDifficultyBanner();
     this.saveState();
     this.render();
 
@@ -1616,6 +1739,9 @@ export class SpiderGame {
     this.completedSuits = prev.completedSuits;
     this.moves = prev.moves;
     this.score = prev.score;
+    if (typeof prev.replayLen === 'number') {
+      this.replayLog.length = prev.replayLen;
+    }
     this.selected = null;
     this.hintPair = null;
     audio.playCardTap();
@@ -1698,8 +1824,8 @@ export class SpiderGame {
       const card = this.columns[best.fromCol][best.fromIdx];
       const suitName = SUIT_INFO[card.suit]?.name || '';
       const rankTxt = card.rank === 1 ? 'A' : card.rank === 11 ? 'J' : card.rank === 12 ? 'Q' : card.rank === 13 ? 'K' : card.rank;
-      const msg = `建议把第${best.fromCol + 1}列的${suitName}${rankTxt}移到第${best.toCol + 1}列`;
-      this.dom.tipBanner.textContent = msg;
+      const msg = `第${best.fromCol + 1}列 ${suitName}${rankTxt} → 第${best.toCol + 1}列`;
+      this.ui.showToast(msg);
       audio.speak(msg, 'sp_hint_move');
       this.render();
     } else if (this.stock.length >= 10) {
@@ -1709,9 +1835,30 @@ export class SpiderGame {
       this.dom.stockBtn.classList.add('hint-glow');
       setTimeout(() => this.dom.stockBtn.classList.remove('hint-glow'), 2200);
     } else {
-      const msg = '当前走法已无路可走——本局一定有解！点“悔牌”退几步换个思路，或点“重玩本局”重新攻关！';
-      this.ui.showToast(msg);
+      const msg = '当前走法已无路可走——本局一定有解！点“悔牌”退几步换个思路，或直接看大师通关解法！';
       audio.speak(msg, 'sp_deadend');
+      const hasMaster = Boolean(this.initialDealSnapshot && this.masterSolution.length > 0);
+      const btns = [
+        { label: '悔牌退回', primary: true, onClick: () => this.undo() },
+        { label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() }
+      ];
+      if (hasMaster) {
+        btns.push({
+          label: '大师解法回放',
+          primary: false,
+          onClick: () => this.startVictoryReplay('master')
+        });
+        btns.push({
+          label: '我与大师差异',
+          primary: false,
+          onClick: () => this.showMasterComparison()
+        });
+      }
+      this.ui.showModal({
+        title: '这一步走入死胡同啦',
+        html: '<p>本局经大师求解器实证 <strong>100% 有解</strong>！你可以悔牌换思路，也可以看<strong>大师解法回放</strong>或<strong>我与大师的差异复盘</strong>！</p>',
+        buttons: btns
+      });
     }
   }
 
@@ -1797,14 +1944,17 @@ export class SpiderGame {
 
       const faceDownCount = colCards.filter((card) => !card.faceUp).length;
       const faceUpCount = colCards.length - faceDownCount;
-      const maxSpace = Math.max(120, boardH - cardEstH - 10);
+      const movableCount = faceUpCount > 0 ? this.sameSuitChainLength(colCards) : 0;
+      const lockedUpCount = Math.max(0, faceUpCount - movableCount);
+      const maxSpace = Math.max(120, boardH - cardEstH - 6);
       const needed = faceDownCount * downStep + Math.max(0, faceUpCount - 1) * baseUpStep;
-      const upStep =
-        needed > maxSpace && faceUpCount > 1
-          ? Math.max(isSmallCol ? 12 : 15, Math.floor((maxSpace - faceDownCount * downStep) / (faceUpCount - 1)))
-          : baseUpStep;
+
+      // 牌桌支持丝滑纵向滚动，所以每张牌始终保持大而好点的舒适间距，绝不挤扁到按不到！
+      const lockedUpStep = isSmallCol ? 20 : baseUpStep;
+      const movableUpStep = isSmallCol ? 23 : baseUpStep;
 
       let topOffset = 0;
+      const movableStartIdx = colCards.length - movableCount;
       colCards.forEach((card, idx) => {
         const isSelected = this.selected && this.selected.col === c && idx >= this.selected.idx;
         const isHint =
@@ -1838,19 +1988,532 @@ export class SpiderGame {
         cardEl.style.top = `${topOffset}px`;
         cardEl.style.zIndex = String(idx + 1);
 
-        if (card.faceUp) {
+        if (card.faceUp && !this.isReplaying) {
           cardEl.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
-            this.startCardPointer(e, c, idx, cardEl, upStep);
+            this.startCardPointer(e, c, idx, cardEl, movableUpStep);
           });
         }
 
         colEl.appendChild(cardEl);
-        topOffset += card.faceUp ? upStep : downStep;
+        if (!card.faceUp) {
+          topOffset += downStep;
+        } else {
+          topOffset += idx >= movableStartIdx ? movableUpStep : lockedUpStep;
+        }
       });
 
       colEl.style.minHeight = `${Math.max(110, topOffset + cardEstH)}px`;
       this.dom.tableau.appendChild(colEl);
     }
+  }
+
+  /* ================== VIP 通关全程倍速回放引擎（支持我的通关回放 & 大师标准解法演示） ================== */
+  _syncReplayUI() {
+    const total = this.activeReplayLog.length;
+    const cur = Math.min(this.replayIdx, total);
+    if (this.dom.replayVipPill) {
+      this.dom.replayVipPill.textContent = this.replayMode === 'master' ? '大师解法' : 'VIP 我的回放';
+    }
+    if (this.dom.replayStepText) {
+      this.dom.replayStepText.textContent = `${cur} / ${total} 步`;
+    }
+    if (this.dom.replayProgressFill) {
+      const pct = total > 0 ? Math.round((cur / total) * 100) : 0;
+      this.dom.replayProgressFill.style.width = `${pct}%`;
+    }
+    if (this.dom.replaySpeedBtn) {
+      this.dom.replaySpeedBtn.textContent = `${this.replaySpeed}倍速`;
+    }
+    if (this.dom.replayPauseBtn) {
+      this.dom.replayPauseBtn.textContent = this.replayPaused ? '继续' : '暂停';
+    }
+  }
+
+  cycleReplaySpeed() {
+    const speeds = [2, 4, 8];
+    const next = speeds[(speeds.indexOf(this.replaySpeed) + 1) % speeds.length];
+    this.replaySpeed = next;
+    this._syncReplayUI();
+  }
+
+  toggleReplayPause() {
+    if (!this.isReplaying) return;
+    if (this.replayIdx >= this.activeReplayLog.length) {
+      this.startVictoryReplay(this.replayMode);
+      return;
+    }
+    this.replayPaused = !this.replayPaused;
+    this._syncReplayUI();
+    if (!this.replayPaused) {
+      this._scheduleNextReplayStep(40);
+    } else {
+      clearTimeout(this.replayTimer);
+    }
+  }
+
+  startVictoryReplay(mode = 'player') {
+    const log = mode === 'master' ? this.masterSolution : this.replayLog;
+    if (!this.initialDealSnapshot || !log || !log.length) {
+      this.ui.showToast(mode === 'master' ? '当前局请点“发新牌”体验大师解法回放' : '本局暂无可回放记录');
+      return;
+    }
+    clearTimeout(this.replayTimer);
+    if (!this.isReplaying) {
+      this.postWinSnapshot = this.snapshot();
+    }
+
+    this.replayMode = mode;
+    this.activeReplayLog = log;
+    this.isReplaying = true;
+    this.replayPaused = false;
+    this.replayIdx = 0;
+    document.body.classList.add('replaying-mode');
+    this.dom.thumbBar?.classList.add('hidden');
+    this.dom.replayBar?.classList.remove('hidden');
+
+    // 重置到本局最初发牌的 0 步状态
+    this.columns = this.initialDealSnapshot.columns.map((col) => col.map((c) => ({ ...c })));
+    this.stock = this.initialDealSnapshot.stock.map((c) => ({ ...c }));
+    this.completedSuits = [];
+    this.moves = 0;
+    this.score = 500;
+    this.selected = null;
+    this.hintPair = null;
+    this.lastAnim = { landedCol: -1, landedStart: -1, flippedCol: -1 };
+
+    const titleText =
+      mode === 'master'
+        ? `大师级标准解法演示 · 共 ${log.length} 步全胜通关（${this.replaySpeed}倍速）`
+        : `VIP 通关回放 · 正在以 ${this.replaySpeed} 倍速重温你的大师级操作！`;
+    if (this.dom.tipBanner) {
+      this.dom.tipBanner.textContent = titleText;
+    }
+    this._syncReplayUI();
+    this.render();
+    audio.playDeal();
+    this.showCallout(mode === 'master' ? '大 师 标 准 解 法' : 'VIP 通 关 回 放');
+    this._scheduleNextReplayStep(420);
+  }
+
+  stopVictoryReplay(reopenVictoryModal = false) {
+    clearTimeout(this.replayTimer);
+    this.replayTimer = null;
+    const wasReplaying = this.isReplaying;
+    this.isReplaying = false;
+    this.replayPaused = false;
+    document.body.classList.remove('replaying-mode');
+    this.dom.replayBar?.classList.add('hidden');
+    this.dom.thumbBar?.classList.remove('hidden');
+
+    if (wasReplaying && this.postWinSnapshot) {
+      this.columns = this.postWinSnapshot.columns.map((col) => col.map((c) => ({ ...c })));
+      this.stock = this.postWinSnapshot.stock.map((c) => ({ ...c }));
+      this.completedSuits = [...this.postWinSnapshot.completedSuits];
+      this.moves = this.postWinSnapshot.moves;
+      this.score = this.postWinSnapshot.score;
+      this.hintPair = null;
+      this.selected = null;
+      this.updateDifficultyBanner();
+      this.render();
+    }
+    if (reopenVictoryModal && this.victoryModalConfig) {
+      this.ui.showModal(this.victoryModalConfig);
+    }
+  }
+
+  _scheduleNextReplayStep(delayMs) {
+    clearTimeout(this.replayTimer);
+    if (!this.isReplaying || this.replayPaused) return;
+    this.replayTimer = setTimeout(() => this._runOneReplayStep(), delayMs);
+  }
+
+  _replayCheckCompletions() {
+    let added = 0;
+    for (let c = 0; c < 10; c++) {
+      const col = this.columns[c];
+      if (col.length < 13) continue;
+      const start = col.length - 13;
+      const suit = col[start].suit;
+      let ok = true;
+      for (let k = 0; k < 13; k++) {
+        const card = col[start + k];
+        if (!card.faceUp || card.suit !== suit || card.rank !== 13 - k) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        col.splice(start, 13);
+        if (col.length > 0 && !col[col.length - 1].faceUp) {
+          col[col.length - 1].faceUp = true;
+        }
+        this.completedSuits.push(suit);
+        this.score += 100;
+        added++;
+      }
+    }
+    return added;
+  }
+
+  _runOneReplayStep() {
+    if (!this.isReplaying || this.replayPaused) return;
+    if (this.replayIdx >= this.activeReplayLog.length) {
+      this._finishVictoryReplay();
+      return;
+    }
+
+    const action = this.activeReplayLog[this.replayIdx++];
+    const baseDelay = this.replaySpeed === 8 ? 55 : this.replaySpeed === 4 ? 105 : 195;
+    let extraDelay = 0;
+
+    if (action.type === 'move') {
+      const { fromCol, fromIdx, toCol } = action;
+      const colElsBefore = this.dom.tableau.querySelectorAll('.spider-col');
+      const srcEl = colElsBefore[fromCol]?.querySelectorAll('.spider-card-item')?.[fromIdx];
+      const srcRect = srcEl ? srcEl.getBoundingClientRect() : null;
+      const destBeforeLen = this.columns[toCol].length;
+
+      const moving = this.columns[fromCol].splice(fromIdx);
+      this.columns[toCol].push(...moving);
+      let flipped = false;
+      if (this.columns[fromCol].length && !this.columns[fromCol][this.columns[fromCol].length - 1].faceUp) {
+        this.columns[fromCol][this.columns[fromCol].length - 1].faceUp = true;
+        flipped = true;
+      }
+      this.moves++;
+      this.score = Math.max(0, this.score - 1);
+      this.hintPair = { fromCol, fromIdx, toCol };
+      this.lastAnim = { landedCol: -1, landedStart: destBeforeLen, flippedCol: flipped ? fromCol : -1 };
+
+      const completedNow = this._replayCheckCompletions();
+      this._syncReplayUI();
+      this.render();
+
+      // 流畅倍速飞牌滑翔（咔咔咔爽感节奏！）
+      if (srcRect && completedNow === 0) {
+        const colElsAfter = this.dom.tableau.querySelectorAll('.spider-col');
+        const destItems = Array.from(colElsAfter[toCol]?.querySelectorAll('.spider-card-item') || []).slice(destBeforeLen);
+        const firstDest = destItems[0];
+        if (firstDest) {
+          const dstRect = firstDest.getBoundingClientRect();
+          const isRot = document.body.classList.contains('force-landscape');
+          const sdx = srcRect.left - dstRect.left;
+          const sdy = srcRect.top - dstRect.top;
+          const dx = isRot ? sdy : sdx;
+          const dy = isRot ? -sdx : sdy;
+          const dur = this.replaySpeed === 8 ? 55 : this.replaySpeed === 4 ? 90 : 155;
+
+          destItems.forEach((el, i) => {
+            el.style.transition = 'none';
+            el.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`;
+            el.style.zIndex = String(60 + i);
+          });
+          requestAnimationFrame(() => {
+            destItems.forEach((el, i) => {
+              el.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+              el.style.transform = 'translate(0, 0) scale(1)';
+              setTimeout(() => {
+                el.style.transition = '';
+                el.style.transform = '';
+                el.style.zIndex = String(destBeforeLen + i + 1);
+              }, dur + 20);
+            });
+          });
+        }
+      }
+
+      if (completedNow > 0) {
+        extraDelay = 380;
+        if (this.completedSuits.length === 8) {
+          audio.playImpactBoom(true);
+          fx.fireworksShow();
+        } else {
+          audio.playImpactBoom(false);
+          fx.tractorExplosion();
+          this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
+        }
+      } else {
+        audio.playCardTap();
+      }
+    } else if (action.type === 'deal') {
+      for (let c = 0; c < 10; c++) {
+        const card = this.stock.pop();
+        if (card) {
+          card.faceUp = true;
+          this.columns[c].push(card);
+        }
+      }
+      this.hintPair = null;
+      this.lastAnim = { landedCol: -2, landedStart: -1, flippedCol: -1 };
+      const completedNow = this._replayCheckCompletions();
+      this._syncReplayUI();
+      this.render();
+      audio.playDeal();
+      fx.hapticTick();
+      extraDelay = completedNow > 0 ? 400 : 180;
+      if (completedNow > 0) {
+        audio.playImpactBoom(false);
+        fx.tractorExplosion();
+        this.showCallout(`收齐第 ${this.completedSuits.length} 副！`);
+      }
+    }
+
+    if (this.replayIdx >= this.activeReplayLog.length) {
+      this._scheduleNextReplayStep(Math.max(260, extraDelay));
+    } else {
+      this._scheduleNextReplayStep(baseDelay + extraDelay);
+    }
+  }
+
+  _finishVictoryReplay() {
+    this.hintPair = null;
+    this.render();
+    this._syncReplayUI();
+    const label = this.replayMode === 'master' ? '大师标准解法演示完毕' : 'VIP 通关回放完毕';
+    if (this.dom.tipBanner) {
+      this.dom.tipBanner.textContent = `${label} · 共 ${this.activeReplayLog.length} 步全胜收官！`;
+    }
+    if (this.dom.replayPauseBtn) {
+      this.dom.replayPauseBtn.textContent = '重播';
+    }
+    audio.playImpactBoom(true);
+    setTimeout(() => audio.playWin(), 200);
+    fx.fireworksShow();
+    this.showCallout(this.replayMode === 'master' ? '大 师 完 美 通 关！' : '全 胜 通 关！');
+  }
+
+  /* ================== 模式 3：我与大师解法差异深度复盘 ================== */
+  _describeActionOnBoard(cols, action) {
+    if (!action) return '未继续操作';
+    if (action.type === 'deal') return '点击发新一轮 10 张牌';
+    const col = cols[action.fromCol];
+    const card = col?.[action.fromIdx];
+    const suitName = card ? SUIT_INFO[card.suit]?.name || '' : '';
+    const r = card?.rank;
+    const rankTxt = r === 1 ? 'A' : r === 11 ? 'J' : r === 12 ? 'Q' : r === 13 ? 'K' : r || '';
+    const dst = cols[action.toCol];
+    const isToEmpty = dst && dst.length === 0;
+    const isSame = dst && dst.length > 0 && card && dst[dst.length - 1].suit === card.suit;
+    const below = action.fromIdx > 0 ? col?.[action.fromIdx - 1] : null;
+    const flips = below && !below.faceUp;
+    const clears = action.fromIdx === 0;
+    const tags = [];
+    if (clears) tags.push('腾出空列');
+    if (flips) tags.push('翻开暗牌');
+    if (isSame) tags.push('同花连串');
+    else if (isToEmpty) tags.push('借空列中转');
+    const tagStr = tags.length ? `（${tags.join(' + ')}）` : '';
+    return `第${action.fromCol + 1}列 ${suitName}${rankTxt} → 第${action.toCol + 1}列${tagStr}`;
+  }
+
+  _analyzePathMetrics(log) {
+    const cols = this.initialDealSnapshot.columns.map((col) => col.map((c) => ({ ...c })));
+    const stock = this.initialDealSnapshot.stock.map((c) => ({ ...c }));
+    let completed = 0;
+    let firstEmptyStep = 0;
+    let emptyMoves = 0;
+    let splitMoves = 0;
+    let flipsInFirst30 = 0;
+    let totalFlips = 0;
+    let movesBeforeFirstDeal = null;
+    let stepNum = 0;
+
+    for (const action of log) {
+      stepNum++;
+      if (action.type === 'move') {
+        const col = cols[action.fromCol];
+        if (!col || action.fromIdx < 0 || action.fromIdx >= col.length) break;
+        const dest = cols[action.toCol];
+        const below = action.fromIdx > 0 ? col[action.fromIdx - 1] : null;
+        if (
+          below &&
+          below.faceUp &&
+          below.suit === col[action.fromIdx].suit &&
+          below.rank === col[action.fromIdx].rank + 1
+        ) {
+          splitMoves++;
+        }
+        if (dest.length === 0) emptyMoves++;
+        const mv = col.splice(action.fromIdx);
+        dest.push(...mv);
+        if (col.length === 0 && !firstEmptyStep) firstEmptyStep = stepNum;
+        if (col.length > 0 && !col[col.length - 1].faceUp) {
+          col[col.length - 1].faceUp = true;
+          totalFlips++;
+          if (stepNum <= 30) flipsInFirst30++;
+        }
+      } else if (action.type === 'deal') {
+        if (movesBeforeFirstDeal === null) movesBeforeFirstDeal = stepNum - 1;
+        for (let c = 0; c < 10; c++) {
+          const card = stock.pop();
+          if (card) {
+            card.faceUp = true;
+            cols[c].push(card);
+          }
+        }
+      }
+      completed += this._solverClearAll(cols);
+    }
+
+    return {
+      totalSteps: log.length,
+      completed,
+      firstEmptyStep,
+      emptyMoves,
+      splitMoves,
+      flipsInFirst30,
+      totalFlips,
+      movesBeforeFirstDeal: movesBeforeFirstDeal ?? log.length
+    };
+  }
+
+  _findFirstDivergence() {
+    const cols = this.initialDealSnapshot.columns.map((col) => col.map((c) => ({ ...c })));
+    const stock = this.initialDealSnapshot.stock.map((c) => ({ ...c }));
+    const pLog = this.replayLog;
+    const mLog = this.masterSolution;
+    const maxCheck = Math.min(pLog.length, mLog.length);
+
+    for (let i = 0; i < maxCheck; i++) {
+      const pa = pLog[i];
+      const ma = mLog[i];
+      const same =
+        pa.type === ma.type &&
+        (pa.type === 'deal' || (pa.fromCol === ma.fromCol && pa.fromIdx === ma.fromIdx && pa.toCol === ma.toCol));
+      if (!same) {
+        return {
+          step: i + 1,
+          playerDesc: this._describeActionOnBoard(cols, pa),
+          masterDesc: this._describeActionOnBoard(cols, ma)
+        };
+      }
+      if (pa.type === 'move') {
+        const mv = cols[pa.fromCol].splice(pa.fromIdx);
+        cols[pa.toCol].push(...mv);
+        if (cols[pa.fromCol].length && !cols[pa.fromCol][cols[pa.fromCol].length - 1].faceUp) {
+          cols[pa.fromCol][cols[pa.fromCol].length - 1].faceUp = true;
+        }
+      } else if (pa.type === 'deal') {
+        for (let c = 0; c < 10; c++) {
+          const card = stock.pop();
+          if (card) {
+            card.faceUp = true;
+            cols[c].push(card);
+          }
+        }
+      }
+      this._solverClearAll(cols);
+    }
+
+    if (pLog.length === 0 && mLog.length > 0) {
+      return {
+        step: 1,
+        playerDesc: '还未落子',
+        masterDesc: this._describeActionOnBoard(cols, mLog[0])
+      };
+    }
+    return null;
+  }
+
+  showMasterComparison() {
+    if (!this.initialDealSnapshot || !this.masterSolution.length) {
+      this.ui.showToast('请先点“发新牌”开启新版对局，即可体验大师差异复盘！');
+      return;
+    }
+    const p = this._analyzePathMetrics(this.replayLog);
+    const m = this._analyzePathMetrics(this.masterSolution);
+    const div = this._findFirstDivergence();
+
+    const insights = [];
+    if (p.completed === 8 && p.totalSteps <= m.totalSteps) {
+      insights.push(`<strong>超越大师！</strong>你仅用 ${p.totalSteps} 步就通关，比大师求解器（${m.totalSteps} 步）还精炼，绝对的宗师级发挥！`);
+    } else if (p.completed === 8) {
+      insights.push(`<strong>成功破局！</strong>你用 ${p.totalSteps} 步通关，大师用了 ${m.totalSteps} 步，整体思路很稳，可以对比下面的节奏细节进一步提速。`);
+    }
+
+    if (m.firstEmptyStep > 0 && (!p.firstEmptyStep || p.firstEmptyStep - m.firstEmptyStep >= 10)) {
+      const pTxt = p.firstEmptyStep ? `第 ${p.firstEmptyStep} 步才腾出` : '全程还未腾出空列';
+      insights.push(`<strong>空列节奏差：</strong>大师在第 <strong>${m.firstEmptyStep}</strong> 步就率先腾出空列，而你${pTxt}。四花色尽早清出一列当“中转工作台”是破局核心。`);
+    }
+    if (m.emptyMoves - p.emptyMoves >= 6) {
+      insights.push(`<strong>空列中转运用：</strong>大师借空列倒腾重组了 <strong>${m.emptyMoves}</strong> 次，你用了 <strong>${p.emptyMoves}</strong> 次——空列要反复用来拆解异花色、拼同花顺，别急着被小牌堵死。`);
+    }
+    if (m.movesBeforeFirstDeal - p.movesBeforeFirstDeal >= 5 && this.replayLog.some((a) => a.type === 'deal')) {
+      insights.push(`<strong>发牌时机偏早：</strong>你在第 1 次发牌前走了 <strong>${p.movesBeforeFirstDeal}</strong> 步，大师整理了 <strong>${m.movesBeforeFirstDeal}</strong> 步才发牌，过早发牌容易把还没翻开的暗牌埋深。`);
+    }
+    if (m.flipsInFirst30 - p.flipsInFirst30 >= 3 && p.totalSteps >= 15) {
+      insights.push(`<strong>前期翻牌效率：</strong>前 30 步大师翻开了 <strong>${m.flipsInFirst30}</strong> 张暗牌，你翻开了 <strong>${p.flipsInFirst30}</strong> 张，开局优先选择能直接翻暗牌的走法局面会更开阔。`);
+    }
+    if (m.splitMoves - p.splitMoves >= 2) {
+      insights.push(`<strong>敢于拆串重组：</strong>大师进行了 <strong>${m.splitMoves}</strong> 次“战略拆串”（拆开短同花去凑更长同花），你进行了 <strong>${p.splitMoves}</strong> 次，高手局里适当拆串往往能绝处逢生。`);
+    }
+    if (!insights.length) {
+      insights.push('你的整体节奏和大师非常接近！可以直接点下方「大师解法回放」对照看看关键节点怎么处理。');
+    }
+
+    const divHtml = div
+      ? `<div style="margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(245,204,92,0.12);border:1px solid rgba(245,204,92,0.4);font-size:13px;line-height:1.55;">
+           <div style="color:#ffe27c;font-weight:900;margin-bottom:3px;">首个关键分歧点（第 ${div.step} 步）</div>
+           <div>• <strong>我的走法：</strong>${div.playerDesc}</div>
+           <div>• <strong>大师走法：</strong>${div.masterDesc}</div>
+         </div>`
+      : '';
+
+    const html = `
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px;text-align:center;">
+        <thead>
+          <tr style="color:#ffe27c;border-bottom:1px solid rgba(245,204,92,0.35);">
+            <th style="padding:5px 2px;text-align:left;">核心指标</th>
+            <th style="padding:5px 2px;">我的本局</th>
+            <th style="padding:5px 2px;">大师解法</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+            <td style="padding:5px 2px;text-align:left;">收齐副数</td>
+            <td><strong>${p.completed} / 8</strong></td>
+            <td style="color:#8cf5b6;"><strong>8 / 8</strong></td>
+          </tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+            <td style="padding:5px 2px;text-align:left;">总操作步数</td>
+            <td>${p.totalSteps} 步</td>
+            <td>${m.totalSteps} 步</td>
+          </tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+            <td style="padding:5px 2px;text-align:left;">首次腾空列</td>
+            <td>${p.firstEmptyStep ? `第 ${p.firstEmptyStep} 步` : '未腾出'}</td>
+            <td>${m.firstEmptyStep ? `第 ${m.firstEmptyStep} 步` : '—'}</td>
+          </tr>
+          <tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+            <td style="padding:5px 2px;text-align:left;">空列中转次数</td>
+            <td>${p.emptyMoves} 次</td>
+            <td>${m.emptyMoves} 次</td>
+          </tr>
+          <tr>
+            <td style="padding:5px 2px;text-align:left;">前 30 步翻暗牌</td>
+            <td>${p.flipsInFirst30} 张</td>
+            <td>${m.flipsInFirst30} 张</td>
+          </tr>
+        </tbody>
+      </table>
+      ${divHtml}
+      <div style="font-size:13px;line-height:1.58;color:#f6ead0;">
+        ${insights.slice(0, 3).map((t) => `<p style="margin:4px 0;">• ${t}</p>`).join('')}
+      </div>
+    `;
+
+    const btns = [];
+    if (this.replayLog.length > 0 && p.completed === 8) {
+      btns.push({ label: 'VIP 我的回放', primary: false, onClick: () => this.startVictoryReplay('player') });
+    }
+    btns.push({ label: '大师解法回放', primary: true, onClick: () => this.startVictoryReplay('master') });
+    btns.push({ label: '重玩本局', primary: false, onClick: () => this.replaySameDeal() });
+
+    this.ui.showModal({
+      title: '我与大师解法差异复盘',
+      html,
+      buttons: btns
+    });
   }
 }
